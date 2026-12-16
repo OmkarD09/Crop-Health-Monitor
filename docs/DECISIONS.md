@@ -1,0 +1,17 @@
+# Decision log
+
+[Team guide](../README.md) · Baseline recorded 17 December 2026
+
+| ID | State | Choice and reason | Consequence or review point |
+|---|---|---|---|
+| D01 | Agreed | Keep the new student project separate from the earlier CropMonitor code and database. | Prior results can inform tests. Reproduce them independently here. |
+| D02 | Agreed | Limit additional spend to ₹0. Prefer open data and local tools. | No paid imagery, metered endpoints or paid trials. Check access terms for each selected product. |
+| D03 | Implemented in setup | Use Docker Compose for a localhost PostgreSQL/PostGIS instance. | Isolates the project from a pre-existing installation. Preserve the project volume and password. |
+| D04 | Prototyped | Start with five farmer tabs and practical inspection advice. | Technical details are optional. Review language and accessibility with farmers. |
+| D05 | Proposed | Prove a complete Sentinel-2 workflow before integrating the remaining sources. | The first milestone does not depend on simultaneous coverage. Revisit once basic measurements are verified. |
+| D06 | Proposed | Use explicit rules and measured changes first. Evaluate models against field observations. | No diagnostic claims or unvalidated confidence percentages. No local assistant has been selected or installed for this app. |
+| D07 | Experiment only | Use open airborne hyperspectral data to study the visible-versus-spectral interaction. | Keep the demonstration separate from satellite coverage and field validation claims. |
+
+## Adding a decision
+
+Give each decision an ID, date, owner, status, alternatives considered, reason, consequence and a condition for revisiting it. If a later decision supersedes one above, keep the old entry and link the replacement. Use a separate note for a decision that needs benchmark results or detailed trade-offs.

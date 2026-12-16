@@ -1,0 +1,33 @@
+# Database design
+
+[Team guide](../README.md) · [API proposal](API.md)
+
+**Running today** — PostgreSQL and PostGIS in the `db` Compose service. The database and local development role are named `crop_monitor`. Host port 55432 maps to container port 5432. The project volume is `farmdb`. There are no application migrations yet.
+
+## Proposed records
+
+| Record | Important fields | Relationship or invariant |
+|---|---|---|
+| Farmer | id, preferred language, created time | A farm has one owner for the first version. Keep authentication separate from display data. |
+| Farm | id, owner ID, name, active boundary version | Unique ID remains stable across seasons. |
+| Boundary | farm ID, version, polygon, area in m², valid from | Unique farm and version. Keep historical outlines for reproducible results. |
+| Season | id, farm ID, crop, sowing date, optional end date | Avoid comparing unrelated crops or seasons as one series. |
+| Observation | id, provider, product, scene ID, acquired time, native resolution, quality metadata | Identify a source scene independently of each farm. |
+| Analysis | id, boundary version, season ID, state, algorithm version, run time, coverage | Link to input observations through an analysis–observation table. |
+| Zone | analysis ID, class, geometry, area in m², evidence | Use multipolygons when a class has disconnected patches. |
+| Inspection | id, analysis ID, farmer ID, time, findings, follow-up | Preserve a visit even if the next image is missing. |
+
+## Geographic rules
+
+Use WGS 84 geometry with SRID 4326 for storage and interchange. Convert Leaflet's latitude/longitude pairs exactly once at the GeoJSON boundary. Check geometry validity before persisting. Add a GiST index on outlines and an index on owner IDs. Store a geodesic area in square metres. For example, with the proposed column name the expression would be `ST_Area(boundary::geography)`.
+
+One hectare is 10,000 m² and one acre is 4,046.8564224 m². Preserve full precision internally. Intersect classified regions with the actual farm polygon. Count every component once. Keep missing coverage separate so the sum of mapped and unobserved areas reconciles with the field.
+
+## Migration and privacy checklist
+
+1. Model the first farm and boundary records. Review ID generation, data retention and ownership with the team.
+2. Configure Alembic and test the migration on a throwaway database with PostGIS enabled. Confirm constraints, indexes and a rollback path before using real data.
+3. Test a second owner, a self-crossing boundary, a disconnected zone and a changed boundary. Old analyses must remain associated with the old geometry.
+4. Keep secrets and raw coordinates out of logs, pull requests and notifications. Restrict raster access to the same owner as the farm. Define retention, backup and deletion behaviour before collecting real farmer records.
+
+Keep local database credentials out of source control. Never repurpose or delete a pre-existing PostgreSQL data directory to fix this project.
