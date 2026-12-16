@@ -1,0 +1,20 @@
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+
+# Local environments and build outputs
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+dist/
+
+# Local farm records and satellite imagery
+/data/
+*.sqlite
+*.sqlite3
+*.db
+*.tif
+*.tiff
