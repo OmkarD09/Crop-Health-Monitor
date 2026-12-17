@@ -1,5 +1,7 @@
 # Crop Health Monitor
 
+**Continuing development?** Start with the [AI agent handoff](AI_HANDOFF.md) for the project purpose, working code, all 11 phases and the next implementation steps.
+
 **Where should I walk first?** A farmer marks a field once. The planned app will compare usable satellite observations, highlight patches that changed and explain what to check on the ground. A green-looking field can still contain unusual patches.
 
 **17 December 2026** — Phase 2 is implemented locally. Register an account, save farms, draw or enter boundaries, review acres and hectares, and record crop seasons. Read the [Phase 2 guide](docs/PHASE2.md) for the workflow, validation and local account limits. Satellite imagery begins in Phase 3.
