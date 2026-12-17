@@ -66,7 +66,7 @@ After the initial installation, start Docker Desktop and run this one command fr
 .\start.ps1
 ```
 
-Wait for the ready message. Open [System status](http://127.0.0.1:5174/). The script brings up the database, applies Alembic migrations, launches the API and Vite, and verifies the proxied health response. Leave this terminal open. Use **Check again** to refresh immediately or wait 30 seconds. Expand a service to read what it checks.
+Wait for the ready message. Open [My farms](http://127.0.0.1:5174/) to create your account. Follow the [Phase 2 guide](PHASE2.md) to save your first farm. The script brings up the database, applies Alembic migrations, launches the API and Vite, and verifies the proxied health response. Leave this terminal open. [System status](http://127.0.0.1:5174/status) checks services every 30 seconds or when you select Check again.
 
 From another PowerShell window in the same folder, check both routes, then stop the servers and database when finished.
 

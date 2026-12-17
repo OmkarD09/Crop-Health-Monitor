@@ -33,8 +33,8 @@ flowchart TD
 
 | Local service | Address | Status |
 |---|---|---|
-| Frontend | `http://127.0.0.1:5174` | Live status page |
-| API | `http://127.0.0.1:8001` | GET /api/health |
+| Frontend | `http://127.0.0.1:5174` | Accounts and farms. Diagnostics at /status. |
+| API | `http://127.0.0.1:8001` | Health, accounts, farms, boundaries and seasons. |
 | Database | `127.0.0.1:55432` | Tested. Container listens on 5432. |
 
 ## Responsibilities

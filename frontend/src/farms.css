@@ -1,0 +1,159 @@
+/* Farmer screens use scoped styles to keep the diagnostic page intact. */
+.farm-app { background: #f7f8f4; min-height: 100vh; color: #203d32; font-family: 'Segoe UI',system-ui,sans-serif; }
+.farm-app .farm-header { min-height: 82px; padding: 16px max(5%,calc((100vw - 1240px)/2)); display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.farm-app .brand { text-decoration: none; color: #153e2f; white-space: nowrap; }
+.farm-header nav { display: flex; align-items: center; gap: 24px; }
+.farm-header .status-link { font-size: 12px; color: #63736a; display: flex; align-items: center; gap: 3px; }
+.farm-header .nav-active { background: transparent; color: #19543c; border-bottom: 2px solid #19543c; border-radius: 0; padding: 0 3px; }
+.farm-app .user-name { font-size: 13px; color: #617167; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+.farm-app .farm-main { max-width: 1240px; width: 90%; margin: 44px auto 70px; min-height: 65vh; }
+.farm-app h1 { font-size: 38px; line-height: 1.2; letter-spacing: -1.3px; font-weight: 650; }
+.farm-app h2 { font-size: 22px; font-weight: 650; letter-spacing: -.5px; }
+.farm-app h3 { font-size: 17px; font-weight: 600; }
+.farm-app p { line-height: 1.65; }
+.farm-app .eyebrow { color: #6b8070; font-size: 11px; letter-spacing: 1.7px; font-weight: 700; margin-bottom: 10px; }
+.farm-app button { min-height: 44px; height: auto; padding: 11px 19px; font-size: 14px; border: 1px solid transparent; justify-content: center; border-radius: 8px; }
+.farm-app button:disabled { opacity: .5; cursor: not-allowed; }
+.farm-app .secondary { background: white; color: #255e44; border-color: #d7e1d6; }
+.farm-app .secondary:hover { background: #eef5ea; }
+.farm-app .text-button { background: transparent; color: #316c50; padding: 5px 4px; font-size: 13px; }
+.farm-app .wide { width: 100%; }
+.farm-app label { display: block; font-size: 13px; font-weight: 600; margin: 20px 0 6px; color: #334e40; }
+.farm-app input, .farm-app select { display: block; width: 100%; min-height: 46px; border: 1px solid #cbd7cc; border-radius: 7px; padding: 10px 12px; background: white; margin-top: 7px; font-family: inherit; font-size: 15px; color: #263d30; }
+.farm-app input::placeholder { color: #849388; font-size: 13px; }
+.farm-app fieldset { min-width: 0; }
+.farm-app .error, .farm-app .global-error { background: #fff0e9; color: #8c3e26; border: 1px solid #f0cfbc; border-radius: 9px; padding: 12px 15px; font-size: 14px; margin-top: 14px; overflow-wrap: anywhere; }
+.farm-app .global-error { width: 90%; max-width: 1240px; margin: 20px auto; display: flex; align-items: center; justify-content: space-between; }
+.farm-app .loading { text-align: center; padding: 100px 20px; }
+.farm-app .hint { font-size: 13px; color: #728173; margin-top: 16px; }
+.farm-app .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 32px; }
+.page-heading p:last-child { color: #738175; font-size: 15px; margin-top: 9px; }
+.farm-app .panel { background: white; border: 1px solid #dfe5da; border-radius: 15px; padding: 24px; min-width: 0; }
+.farm-app .panel-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+.panel-title > span { font-size: 12px; color: #6a7f6b; }
+.farm-app .editor-grid { display: grid; grid-template-columns: minmax(0,1.9fr) minmax(270px,1fr); gap: 25px; align-items: start; }
+.farm-app .map-canvas { height: 360px; border-radius: 10px; background: #e8eee2; z-index: 0; }
+.farm-app .map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; }
+.farm-app .map-tools button { min-height: 36px; padding: 7px 10px; font-size: 12px; }
+.map-tools > span { font-size: 12px; color: #798779; }
+.farm-app .map-note { background: #fff7e3; padding: 9px; font-size: 12px; margin-top: 8px; border-radius: 5px; }
+.farm-app .leaflet-control-zoom a { color: #28513a; }
+.farm-app .leaflet-control-attribution { font-size: 10px; }
+.corner-marker span { display: grid; place-items: center; border: 2px solid white; width: 28px; height: 28px; border-radius: 50%; background: #146448; box-shadow: 0 1px 6px #153f4050; color: white; font-size: 12px; font-weight: 700; }
+.farm-app .button-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0; }
+.farm-app .coordinates { border-top: 1px solid #e1e7db; }
+.farm-app .coordinates summary { padding: 16px 0; font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px; }
+.coordinates summary span { font-weight: 400; font-size: 12px; color: #718170; }
+.farm-app .coordinates > p { padding: 0; font-size: 12px; color: #738272; }
+.farm-app .coordinate-add { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+.coordinate-add label { min-width: 0; margin-bottom: 0; }
+.farm-app .coordinate-add button { min-height: 46px; padding: 9px 12px; }
+.corner-list { list-style: none; padding: 0; max-height: 225px; overflow: auto; margin-top: 15px; }
+.corner-list li { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #edf0e8; font-size: 12px; gap: 10px; }
+.corner-list b { padding-right: 10px; color: #1a6541; }
+.farm-app .area-review { border-top: 1px solid #e4e9de; padding-top: 22px; margin: 26px 0; }
+.area-review p { font-size: 13px; color: #708170; margin: 7px 0 14px; }
+.area-result { background: #edf5e6; color: #245c3c; border-radius: 9px; padding: 16px; margin-top: 15px; display: grid; gap: 4px; }
+.area-result strong { font-size: 24px; font-weight: 650; }
+.area-result span { font-size: 14px; }
+.area-result small { font-size: 11px; padding-top: 6px; }
+.farm-inputs > p:not(.eyebrow) { color: #768572; font-size: 13px; margin-top: 14px; }
+.farm-app .farm-footer { width: 90%; max-width: 1240px; margin: auto; padding: 23px 0; border-top: 1px solid #e0e6d9; display: flex; justify-content: space-between; font-size: 12px; color: #7b8979; }
+.account-layout { max-width: 1100px; margin: 56px auto 70px; width: 90%; display: grid; grid-template-columns: 1.2fr 1fr; min-height: 590px; }
+.account-story { border-radius: 18px 0 0 18px; background: #e4eed9; position: relative; overflow: hidden; padding: 45px; }
+.account-story h1 { font-size: 47px; font-weight: 600; letter-spacing: -1.8px; }
+.account-story em { font-family: Georgia,serif; font-weight: 400; color: #587540; }
+.account-story > p:not(.eyebrow) { font-size: 15px; color: #617754; max-width: 340px; margin-top: 20px; }
+.account-story .field-art { height: 190px; position: absolute; bottom: 30px; left: 0; right: 0; background: url('./fields.svg') center / cover no-repeat; }
+.story-caption { position: absolute; bottom: 24px; font-size: 11px; display: flex; gap: 6px; align-items: center; color: #426940; }
+.account-panel { background: white; border: 1px solid #e1e7d9; border-left: 0; border-radius: 0 18px 18px 0; padding: 36px 42px; }
+.account-switch { display: flex; gap: 4px; padding: 4px; background: #f2f5ee; border-radius: 9px; margin-bottom: 30px; }
+.account-switch button { width: 50%; background: transparent; color: #718269; padding: 9px; min-height: 38px; }
+.account-switch button.selected { color: #26593b; background: white; box-shadow: 0 1px 4px #22442a12; }
+.account-panel h2 { font-size: 27px; }
+.account-panel > p { color: #798574; font-size: 13px; margin-top: 8px; }
+.account-panel small { font-size: 11px; color: #7d887a; }
+.account-panel button[type=submit] { margin-top: 26px; justify-content: space-between; }
+.account-panel .account-footnote { border-top: 1px solid #edf0e8; margin-top: 24px; padding-top: 18px; font-size: 11px; }
+.empty-farms { background: #f0f4e9; border: 1px solid #e0e8d6; border-radius: 18px; min-height: 470px; padding: 55px 20px; text-align: center; position: relative; overflow: hidden; }
+.empty-farms > *:not(.empty-illustration) { position: relative; z-index: 1; }
+.empty-illustration { position: absolute; width: 500px; height: 170px; right: -30px; bottom: 0; opacity: .24; background: url('./fields.svg') center / cover no-repeat; }
+.empty-icon { display: grid; place-items: center; width: 64px; height: 64px; background: white; color: #39673f; border-radius: 20px; margin: 0 auto 23px; border: 1px solid #e0e7d6; }
+.empty-farms h2 { font-size: 28px; margin-bottom: 13px; }
+.empty-farms > p:not(.eyebrow) { font-size: 14px; color: #77846c; }
+.empty-farms button { margin: 25px auto 0; }
+.farm-help { display: flex; gap: 10px; align-items: center; justify-content: center; color: #75866b; font-size: 12px; margin-top: 30px; }
+.farm-help svg { flex: none; }
+.farm-summary { display: flex; justify-content: space-between; margin-bottom: 22px; font-size: 13px; color: #768671; }
+.farm-summary b { color: #315333; }
+.farm-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 24px; margin-bottom: 25px; }
+.farm-app .farm-card { display: block; text-align: left; padding: 0; border: 1px solid #e1e7d9; border-radius: 14px; overflow: hidden; background: white; color: #244430; }
+.farm-app .farm-card:hover { border-color: #7b9e69; box-shadow: 0 5px 20px #33562810; }
+.farm-card-art { height: 130px; padding: 24px; display: flex; align-items: center; justify-content: space-between; background: #e4edd7 url('./fields.svg') right bottom / 240px auto no-repeat; }
+.farm-card-art.art-1 { background-color: #f1ecd8; }
+.farm-card-art.art-2 { background-color: #deeee5; }
+.farm-card-art span { font-size: 10px; padding: 5px 9px; border-radius: 12px; background: #ffffffd9; color: #526649; align-self: flex-start; }
+.farm-card-body { padding: 21px; }
+.farm-card-body h2 { font-size: 20px; overflow-wrap: anywhere; }
+.farm-card-body p { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #697c5b; margin: 10px 0 20px; flex-wrap: wrap; }
+.farm-card-body p span { font-size: 12px; color: #87917e; }
+.farm-card-body > div { display: flex; justify-content: space-between; border-top: 1px solid #e8eddf; padding-top: 14px; font-size: 13px; }
+.farm-app .back { margin-bottom: 20px; }
+.detail-bottom { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-top: 20px; }
+.detail-bottom strong { font-size: 27px; }
+.detail-bottom p:not(.eyebrow) { color: #75846c; font-size: 13px; }
+.detail-bottom label { margin: 0; width: 190px; }
+.season-panel > p { font-size: 13px; color: #7c8874; }
+.seasons { list-style: none; padding: 0; margin: 24px 0; }
+.seasons li { display: flex; gap: 13px; align-items: center; padding: 16px 0; border-bottom: 1px solid #ecf0e6; }
+.season-dot { background: #edf4e6; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: #50783e; flex: none; }
+.seasons p, .seasons small { font-size: 12px; color: #7b8873; }
+.season-panel form button { margin-top: 15px; }
+@media(max-width: 1000px) {
+  .farm-header .user-name { display: none; }
+  .farm-header nav { gap: 14px; }
+  .account-story { padding: 35px 27px; }
+  .account-story h1 { font-size: 40px; }
+  .account-panel { padding: 30px; }
+  .farm-app .editor-grid { grid-template-columns: minmax(0,1.5fr) minmax(260px,1fr); gap: 18px; }
+  .farm-app .panel { padding: 18px; }
+  .farm-app .coordinate-add { grid-template-columns: 1fr 1fr; }
+  .coordinate-add button { grid-column: 1/-1; }
+  .farm-cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media(max-width: 720px) {
+  .farm-app .farm-header { flex-wrap: wrap; padding: 15px 5%; gap: 12px; }
+  .farm-header .brand { font-size: 17px; }
+  .farm-header nav { width: 100%; justify-content: space-between; gap: 10px; }
+  .farm-header nav:has(> a:only-child) { width: auto; }
+  .farm-header .status-link { font-size: 11px; }
+  .farm-app .farm-main { margin-top: 28px; }
+  .farm-app h1 { font-size: 29px; }
+  .farm-app .page-heading { align-items: flex-start; margin-bottom: 24px; }
+  .page-heading > button { flex: none; padding: 10px 12px; }
+  .page-heading p:last-child { font-size: 13px; }
+  .farm-app .editor-grid { grid-template-columns: 1fr; }
+  .farm-app .map-canvas { height: 310px; }
+  .farm-app .coordinates summary { font-size: 13px; }
+  .account-layout { margin-top: 28px; grid-template-columns: 1fr; }
+  .account-story { min-height: 245px; border-radius: 16px 16px 0 0; padding: 25px; }
+  .account-story h1 { font-size: 33px; }
+  .account-story h1 br:first-child { display: none; }
+  .account-story > p:not(.eyebrow) { font-size: 13px; max-width: 220px; }
+  .account-story .field-art { height: 100px; width: 230px; left: auto; bottom: 0; opacity: .55; }
+  .story-caption { display: none; }
+  .account-panel { padding: 25px; border-left: 1px solid #e1e7d9; border-radius: 0 0 16px 16px; }
+  .account-switch { margin-bottom: 22px; }
+  .farm-cards { grid-template-columns: 1fr; }
+  .farm-card-art { height: 120px; }
+  .farm-summary { gap: 15px; font-size: 12px; }
+  .empty-farms { padding: 35px 16px; min-height: 410px; }
+  .empty-farms h2 { font-size: 23px; }
+  .empty-farms > p:not(.eyebrow) { font-size: 13px; }
+  .empty-farms br { display: none; }
+  .farm-app .farm-footer { flex-wrap: wrap; gap: 10px; font-size: 11px; }
+  .detail-bottom { align-items: flex-start; flex-direction: column; }
+  .detail-bottom label { width: 100%; }
+  .farm-help { align-items: flex-start; }
+  .farm-app .eyebrow { font-size: 10px; }
+}

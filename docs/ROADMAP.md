@@ -2,7 +2,7 @@
 
 [Team guide](../README.md) · [Claim a task](STATUS.md) · [How to contribute](../CONTRIBUTING.md)
 
-**Phase 1 runs locally.** The remaining acceptance check is a teammate repeating setup and recovery on a second computer. The first farmer demo is at the end of Phase 3. A farmer marks a field, saves it, checks its area and compares a dated visible image with a greenness map. This demo needs one satellite and no trained model.
+**Phase 2 complete locally.** Accounts, farm storage, boundaries and area calculations pass local acceptance checks. Phase 1 second-computer setup remains open. Next is Phase 3, the first live Sentinel-2 map.
 
 ## Delivery plan
 
@@ -38,9 +38,9 @@ Each task has a suggested discipline. One person can cover several disciplines. 
 
 **Requires** Phase 1 and a reviewed ownership model.
 
-- [ ] **B01 · Backend** — Implement farmer registration, sign-in and owner-scoped access. Add create, list and read operations for farms and seasons. Reject another owner's requests.
-- [ ] **B02 · Geospatial** — Validate GeoJSON rings, reject self-intersections, calculate geodesic area in square metres and version changed outlines. Test against a second area calculation.
-- [ ] **B03 · Frontend** — Build coordinate entry and drawing for four or more corners. Let the farmer correct the outline, enter crop and sowing date, then save and switch farms. Show acres and hectares.
+- [x] **B01 · Backend** — Implement farmer registration, sign-in and owner-scoped access. Add create, list and read operations for farms and seasons. Reject another owner's requests.
+- [x] **B02 · Geospatial** — Validate GeoJSON rings, reject self-intersections, calculate geodesic area in square metres and version changed outlines. Test against a second area calculation.
+- [x] **B03 · Frontend** — Build coordinate entry and drawing for four or more corners. Let the farmer correct the outline, enter crop and sowing date, then save and switch farms. Show acres and hectares.
 
 **Done when** two farms survive a reload, four corners close automatically, a crossing outline is rejected, and another account cannot retrieve the farms. Use synthetic coordinates for shared tests.
 

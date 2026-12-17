@@ -16,4 +16,6 @@
 
 ## Adding a decision
 
+Phase 2 decisions were implemented by Codex on 17 December 2026. Use local usernames and passwords with expiring server sessions, owner-scoped queries and session CSRF tokens. A username avoids requiring email/SMS delivery for the local prototype. Password recovery and public deployment remain separate work. Geometry accepts one exterior ring, closes it automatically and uses PostGIS geodesic area. Boundary edits preserve earlier versions and require the expected version to prevent overwriting a concurrent change. See [Phase 2](PHASE2.md) for implementation details and source guidance. Revisit these choices before a public pilot.
+
 Give each decision an ID, date, owner, status, alternatives considered, reason, consequence and a condition for revisiting it. If a later decision supersedes one above, keep the old entry and link the replacement. Use a separate note for a decision that needs benchmark results or detailed trade-offs.

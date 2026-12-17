@@ -31,6 +31,8 @@ print("Local PostGIS and GeoTIFF checks passed")
 
 ## Phase 1 checks
 
+The full Phase 2 commands and coverage are documented in [Phase 2 verification](PHASE2.md#verification). The status page is now at /status. The existing health browser suite continues to exercise that page.
+
 Run the following from the project root after [startup](SETUP.md). The migration test creates a randomly named temporary database on the local Compose instance and removes only that database. The local role must be able to create databases and enable PostGIS. Use the development instance with synthetic data.
 
 ```powershell

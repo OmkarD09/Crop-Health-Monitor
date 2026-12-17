@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 17 December 2026 — Phase 2 farm registration
+
+- Added local account registration, sign-in, expiring sessions, sign-out, request origin checks and CSRF protection.
+- Added owner-scoped farm and season APIs, validated geographical outlines, geodesic area preview and boundary history with stale-edit detection.
+- Built responsive sign-in, farm list, map/coordinate entry, boundary review and season screens. Moved diagnostics to /status.
+- Added isolated API and browser acceptance tests with synthetic data. See [Phase 2](docs/PHASE2.md) for account, map and deployment limitations.
+
 ### 17 December 2026 — Phase 1 local implementation
 
 - Connected the React status page to FastAPI through Vite. Added separate PostgreSQL and PostGIS results, manual retry and automatic checks.

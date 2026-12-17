@@ -1,12 +1,39 @@
 from typing import Literal
 
 import psycopg
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Response, Depends, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
 
 from app.database import connect
+from app.accounts import router as accounts_router, check_origin
+from app.farms import router as farms_router
 
-app = FastAPI(title="Crop Health Monitor")
+app = FastAPI(title="Crop Health Monitor", dependencies=[Depends(check_origin)])
+app.include_router(accounts_router)
+app.include_router(farms_router)
+
+
+@app.middleware("http")
+async def private_responses(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    # Never echo submitted passwords or precise coordinates in error payloads.
+    issues = [{"field": ".".join(map(str, e["loc"][1:])), "message": e["msg"]}
+              for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": issues})
+
+
+@app.exception_handler(psycopg.Error)
+async def database_failure(request, exc):
+    return JSONResponse(status_code=503, content={"detail": "Storage is unavailable. Please try again."})
 
 
 class Health(BaseModel):

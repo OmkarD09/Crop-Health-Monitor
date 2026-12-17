@@ -8,7 +8,7 @@
 
 [Migration 0001_farms](../backend/migrations/versions/0001_farms.py) creates `farms` and `boundaries`. Write the farm and its first boundary in the same transaction. A deferred composite foreign key checks the active version against that farm at commit. Changing the active version preserves earlier rows. The database generates geodesic area in square metres, checks polygon validity and coordinate bounds, and indexes owners and outlines.
 
-`owner_id` is a required UUID. The farmer identity table, owner permissions and API checks for distinct corners and coordinate order belong to Phase 2. Use synthetic data only. Inspect the applied revision with `.\.venv\Scripts\python.exe -m alembic -c backend/alembic.ini current`. Downgrading removes both tables. Only the disposable database test should exercise rollback.
+`owner_id` is a required UUID referencing the farmer table after [migration 0002_accounts](../backend/migrations/versions/0002_accounts.py). That migration adds farmers, sessions and seasons. API operations check owner access, validate distinct corners and retain old boundary versions. The [Phase 2 guide](PHASE2.md) explains the schema and migration decisions. Inspect the applied revision with `.\.venv\Scripts\python.exe -m alembic -c backend/alembic.ini current`. Only the disposable database test should exercise rollback.
 
 ## Proposed records
 

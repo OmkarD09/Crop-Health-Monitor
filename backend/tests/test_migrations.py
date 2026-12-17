@@ -32,7 +32,7 @@ def test_farm_schema(isolated_database):
     conn = isolated_database
     config = Config(str(ROOT / "backend/alembic.ini"))
     config.attributes["connection"] = conn
-    command.upgrade(config, "head")
+    command.upgrade(config, "0001_farms")
     query = conn.exec_driver_sql
     indexes = dict(query("SELECT indexname, indexdef FROM pg_indexes WHERE schemaname='public'").all())
     assert "USING gist (polygon)" in indexes["ix_boundaries_polygon"]
@@ -67,6 +67,15 @@ def test_farm_schema(isolated_database):
     versions = query("SELECT version FROM boundaries WHERE farm_id=%s ORDER BY version", (farm,))
     assert versions.scalars().all() == [1, 2]
     conn.commit()
+    command.upgrade(config, "head")
+    assert query("SELECT count(*) FROM farmers WHERE password_hash IS NULL").scalar_one() == 2
+    assert query("SELECT count(*) FROM farms").scalar_one() == 2
+    conn.commit()
+    command.downgrade(config, "0001_farms")
+    assert query("SELECT count(*) FROM farms").scalar_one() == 2
+    assert query("SELECT to_regclass('farmers')").scalar_one() is None
+    conn.commit()
+    command.upgrade(config, "head")
     command.downgrade(config, "base")
     assert query("SELECT to_regclass('farms'), to_regclass('boundaries')").one() == (None, None)
     conn.commit()

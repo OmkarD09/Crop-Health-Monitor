@@ -47,6 +47,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    document.title = 'System status · Crop Health Monitor'
     void refresh()
     const timer = setInterval(() => void refresh(), 30000)
     return () => clearInterval(timer)
@@ -88,6 +89,7 @@ export default function App() {
         {states.map((state, i) => <Service key={i} index={i} state={state} />)}
       </section>
       <footer>
+        <a href="/">My farms</a>
         <span><Clock3 size={15} />Checks every 30 seconds</span>
         <a href="/api/health" target="_blank" rel="noreferrer">View API response <ArrowUpRight size={16} /></a>
       </footer>

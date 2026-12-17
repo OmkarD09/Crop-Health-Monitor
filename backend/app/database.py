@@ -14,15 +14,16 @@ class Settings(BaseSettings):
     )
     postgres_password: SecretStr = Field(min_length=1)
     db_port: int = Field(default=55432, ge=1, le=65535)
+    db_name: str = Field(default="crop_monitor", pattern=r"^[a-zA-Z0-9_]+$")
 
 
-def connect(database: str = "crop_monitor", **kwargs) -> psycopg.Connection:
+def connect(database: str | None = None, **kwargs) -> psycopg.Connection:
     settings = Settings()
     return psycopg.connect(
         host="127.0.0.1",
         port=settings.db_port,
         user="crop_monitor",
-        dbname=database,
+        dbname=database or settings.db_name,
         password=settings.postgres_password.get_secret_value(),
         connect_timeout=3,
         options="-c statement_timeout=3000",

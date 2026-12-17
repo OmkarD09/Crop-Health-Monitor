@@ -6,10 +6,10 @@
 
 | Work | State | Evidence and scope |
 |---|---|---|
-| New project | Local work | Phase 1 files on `feature/phase-1-foundation` based on `8f42623`. Use a copy that includes [start.ps1](../start.ps1). |
-| Frontend | Running locally | [React status page](../frontend/src/App.tsx) and [Vite proxy](../frontend/vite.config.ts). TypeScript checks and production build passed. |
-| Backend | Running locally | [FastAPI health check](../backend/app/main.py) and [response contract](API.md) cover database and extension availability. |
-| Database | Migrated locally | [Compose](../compose.yaml) runs PostgreSQL with PostGIS 3.7.0. Revision [0001_farms](../backend/migrations/versions/0001_farms.py) installed. No farmer records required. |
+| New project | Local work | Phase 2 on `feature/phase-2-farm-registration`, based on Phase 1 commit `aced2d8`. |
+| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) includes accounts, farms, drawing and seasons. Diagnostics remain at /status. |
+| Backend | Running locally | Health, local account sessions, owner-scoped farms, boundary history and seasons. See the [contract](API.md). |
+| Database | Phase 2 schema | [Migration 0002_accounts](../backend/migrations/versions/0002_accounts.py) adds farmers, sessions and seasons. |
 | Farmer interface | Design prototype | [Figma](https://www.figma.com/design/vUVl6E3H2qPKFDtZHDAh6b?node-id=9-3244) contains 10 mobile and 10 web screens. The 179 navigation links were checked in Figma. Voice, AI and visits are examples. |
 | Spectral comparison | Standalone experiment | [Research notes](RESEARCH.md) record the four plot counts, thresholds, sources and limits. Desktop and mobile viewport checks passed. |
 | Live monitoring | Planned | No satellite provider, weather feed, scheduler, trained stress model or live advisory is connected in this repository. |
@@ -18,7 +18,19 @@ Follow [Setup](SETUP.md) with a private local password. The older CropMonitor ch
 
 ## Phase 1 task board
 
-**Current position** — Phase 1 implementation is local. A teammate must still repeat [second-machine acceptance](TESTING.md#second-machine-acceptance) to close F04. Phase 2 will cover B01 (accounts and farms), B02 (boundary and area validation) and B03 (drawing and saving farms). The first farmer demo comes at the end of Phase 3.
+**Current position** — Phase 2 is complete locally. Phase 1 second-machine acceptance remains open. Next is Phase 3, the first live Sentinel-2 map.
+
+## Phase 2 task board
+
+Owner is Codex on `feature/phase-2-farm-registration`. See [implementation notes](PHASE2.md).
+
+| Task | State | Evidence |
+|---|---|---|
+| B01 · Accounts, farms and seasons | Done locally | Two accounts, sign-in/out, expiry, hashed password/token storage, CSRF and ownership checks pass in [API tests](../backend/tests/test_phase2.py). |
+| B02 · Geometry, area and versions | Done locally | Reject malformed outlines, close four corners, normalize winding, compare PostGIS with pyproj, preserve prior versions and reject stale edits. Migration upgrade/downgrade retains Phase 1 farms. |
+| B03 · Drawing and farmer screens | Done locally | Desktop 1366 × 1000 and mobile emulation 390 × 844 pass the full [browser flow](../frontend/tests/farms.mjs). Two farms survive refresh and sign-in. Pointer input, desktop marker dragging, manual coordinates, seasons and boundary history verified. |
+
+Seventeen backend tests and the production build pass. The [browser runner](../verify_phase2.py) uses an isolated temporary database and removes its sample accounts and farms afterwards. Both the blocked-tile fallback and a fresh saved farm with all visible live OpenStreetMap tiles passed. Screenshots are in the ignored frontend/test-results folder. Test data is synthetic. Physical-device testing and independent installation remain open.
 
 | ID | Work | State | Owner | Branch or issue | Evidence and remaining work |
 |---|---|---|---|---|---|

@@ -2,9 +2,9 @@
 
 **Where should I walk first?** A farmer marks a field once. The planned app will compare usable satellite observations, highlight patches that changed and explain what to check on the ground. A green-looking field can still contain unusual patches.
 
-**17 December 2026** — Phase 1 runs locally. The React status page checks FastAPI, PostgreSQL and PostGIS. The initial farm schema is installed. Farmer registration and farm endpoints begin in Phase 2. The first farmer demo is planned for Phase 3.
+**17 December 2026** — Phase 2 is implemented locally. Register an account, save farms, draw or enter boundaries, review acres and hectares, and record crop seasons. Read the [Phase 2 guide](docs/PHASE2.md) for the workflow, validation and local account limits. Satellite imagery begins in Phase 3.
 
-After [first-time setup](docs/SETUP.md), run `.\start.ps1` from this folder in PowerShell. Open [System status](http://127.0.0.1:5174/) or [the API health response](http://127.0.0.1:8001/api/health). Use `.\stop.ps1` in another PowerShell window to stop the stack and preserve its data.
+After [first-time setup](docs/SETUP.md), run `.\start.ps1` from this folder in PowerShell. Open [My farms](http://127.0.0.1:5174/) or [System status](http://127.0.0.1:5174/status). Use `.\stop.ps1` in another PowerShell window to stop the stack and preserve its data.
 
 ## Joining the team
 

@@ -1,8 +1,30 @@
-# Proposed API contract
+# API contract
 
 [Team guide](../README.md) · [Data model](DATABASE.md)
 
-**Implemented** — Only the health route is live. Vite forwards `/api` unchanged. The remaining routes are proposals. See the [local OpenAPI schema](http://127.0.0.1:8001/openapi.json).
+**Implemented** — Health, accounts, farms, boundaries and seasons are live. Vite forwards `/api` unchanged. Analysis endpoints remain proposals. See the [local OpenAPI schema](http://127.0.0.1:8001/openapi.json) and [Phase 2 implementation](PHASE2.md).
+
+## Accounts and farms
+
+All writes require a permitted loopback Origin. Authenticated writes also require the session's X-CSRF-Token header. Register, sign-in and me responses contain id, username, display_name and csrf_token. The browser session token is issued only in an HttpOnly cookie. Private reads require that cookie.
+
+| Method and path | Behaviour |
+|---|---|
+| POST /api/auth/register | Accept username, display_name and password. Create account and session, return 201. |
+| POST /api/auth/login | Accept username and password. Rotate session, return 200. |
+| GET /api/auth/me | Return signed-in profile and CSRF token. |
+| POST /api/auth/logout | Revoke session, clear cookie, return 204. |
+| POST /api/farms/preview | Accept a GeoJSON Polygon, validate it and return normalized boundary and area_m2 without saving. |
+| POST /api/farms | Accept the farm request below, with optional end_date. Save farm, boundary and first season atomically. |
+| GET /api/farms | Return items and total. Accept offset (default 0) and limit (default 50, maximum 100). Stable ordering by name and ID. |
+| GET /api/farms/{farm_id} | Return id, name, area_m2, boundary_version, boundary and seasons. |
+| PUT /api/farms/{farm_id}/boundary | Accept boundary and expected_version. Create a new boundary version. Stale edits return 409. |
+| GET /api/farms/{farm_id}/boundaries | Return version, area_m2, valid_from and boundary for each version, newest first. |
+| GET /api/farms/{farm_id}/seasons | List the farm's crop seasons, latest sowing date first. |
+| POST /api/farms/{farm_id}/seasons | Accept crop, sowing_date and optional end_date. Return 201. Duplicate crop/date returns 409. |
+| GET /api/farms/{farm_id}/seasons/{season_id} | Read one season belonging to the owned farm. |
+
+Missing or expired sessions return 401. Another owner's farm ID returns 404. Origin and CSRF failures return 403. Validation returns 422 with field/message pairs and no submitted values. Database failures return a generic 503. Account attempts are limited to 10 per minute per address per process with HTTP 429 and Retry-After.
 
 ### Live health check
 
@@ -43,7 +65,7 @@ Synthetic geometry for testing only. GeoJSON rings use **longitude first**, then
 }
 ```
 
-The server derives the owner from the authenticated session. Reject client-supplied ownership or area values with a validation error. Return `id`, `area_m2`, `boundary_version` and the saved values. Convert square metres to acres or hectares only for display.
+The server derives the owner from the authenticated session. Client-supplied ownership or area values receive a validation error. The response contains `id`, `name`, `area_m2`, `boundary_version`, the normalized boundary and a seasons array. Convert square metres to acres or hectares only for display. An unclosed exterior ring is accepted and closed by the server.
 
 ## Example of an unusable observation
 
