@@ -29,7 +29,38 @@ print("Local PostGIS and GeoTIFF checks passed")
 '@ | .\.venv\Scripts\python.exe -B -
 ```
 
-The dependencies include pytest. There is no application test suite yet. The TypeScript configuration check does not exercise a rendered application.
+## Phase 1 checks
+
+Run the following from the project root after [startup](SETUP.md). The migration test creates a randomly named temporary database on the local Compose instance and removes only that database. The local role must be able to create databases and enable PostGIS. Use the development instance with synthetic data.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q backend/tests
+npm.cmd --prefix frontend run build
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend test -- --preview
+```
+
+Browser checks use installed Chrome through Playwright. For Edge, set `$env:BROWSER_CHANNEL = "msedge"` in the test terminal. The last command needs the separate [preview](RESEARCH.md). Screenshots are written under the ignored `frontend/test-results` folder. The regular dashboard tests simulate API and PostGIS failures in the test browser. The following procedure exercises a real database outage.
+
+### Second-machine acceptance
+
+1. On a second computer, extract the Phase 1 handoff. Use a fresh development database and follow [Setup](SETUP.md). Keep the startup terminal open. Confirm four healthy services and run the test commands above.
+2. From another terminal in the project root, verify `docker compose ps` identifies your isolated test database. Only interrupt a disposable test instance. Run the following block to test failure and automatically request recovery.
+
+```powershell
+try {
+    docker compose stop db
+    if ($LASTEXITCODE) { throw "Test database did not stop" }
+    npm.cmd --prefix frontend test -- --outage
+    if ($LASTEXITCODE) { throw "Outage checks failed" }
+} finally {
+    docker compose up -d --wait db
+}
+npm.cmd --prefix frontend test
+```
+
+3. The proxy must return HTTP 503 during the outage. The page should report a connected API, unavailable database and unknown PostGIS. After restart, use **Check again** on the original page. Confirm HTTP 200 and all services available without restarting the web servers.
+4. Run `.\stop.ps1`, confirm both ports close and `docker compose ps` has no running db service. Record the machine, tester, snapshot and results in [Status](STATUS.md). Keep credentials out of screenshots.
 
 ## Regression cases to add with implementation
 
@@ -49,7 +80,7 @@ The provider and area tests address concerns seen in the separate older project.
 
 ## Preview and field review
 
-For the standalone preview, compare counts with [the baseline](RESEARCH.md). Check all four plots, three views, keyboard navigation, touch dragging, edge exclusions and the largest-patch button. Save desktop and phone viewport results separately. Scripted checks passed during the experiment. Final browser testing is pending.
+For the standalone preview, compare counts with [the baseline](RESEARCH.md). Check all four plots, three views, keyboard navigation, touch dragging, edge exclusions and the largest-patch button. Save desktop and phone viewport results separately. See the [Phase 1 evidence](STATUS.md) for the latest browser run.
 
 For real field trials, obtain permission, then sample both flagged and unflagged areas. Record acquisition time, visit date, crop stage, observations and uncertainty. Track true positives, false positives, missed cases and verified stable areas. Report sample sizes and exclude unknown outcomes from labelled metrics. Hold out farms and seasons during evaluation.
 

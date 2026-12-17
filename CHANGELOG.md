@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 17 December 2026 — Phase 1 local implementation
+
+- Connected the React status page to FastAPI through Vite. Added separate PostgreSQL and PostGIS results, manual retry and automatic checks.
+- Added the first Alembic farm and boundary migration with spatial indexing, geodesic area and active boundary validation.
+- Added local start and stop scripts, API tests, a disposable migration test and Chrome checks for the status page and offline comparison.
+- Verified a clean install, real database failure, automatic recovery and shutdown on the development laptop. [Second-machine acceptance](docs/TESTING.md#second-machine-acceptance) remains open.
+
 ### 17 December 2026 — Team work plan
 
 - Divided the planned development into ten phases after local setup. Added task IDs, suggested roles, dependencies, acceptance checks and a Phase 1 board. The first farmer demo uses a saved boundary and dated Sentinel-2 imagery.

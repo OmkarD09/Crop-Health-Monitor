@@ -2,7 +2,21 @@
 
 [Team guide](../README.md) · [Data model](DATABASE.md)
 
-**Draft for review. No routes are implemented yet.** The planned development proxy forwards `/api` unchanged. Once handlers exist, compare examples here with the FastAPI schema and tests.
+**Implemented** — Only the health route is live. Vite forwards `/api` unchanged. The remaining routes are proposals. See the [local OpenAPI schema](http://127.0.0.1:8001/openapi.json).
+
+### Live health check
+
+`GET /api/health` runs a database query followed by a PostGIS version query. The response is uncached and excludes credentials, server details and exception messages.
+
+| HTTP | status | database | postgis |
+|---|---|---|---|
+| 200 | healthy | connected | available |
+| 503 | unhealthy | unavailable | unknown |
+| 503 | unhealthy | connected | unavailable |
+
+If the API cannot be reached or returns an unrecognised response, the page marks the API unavailable and both dependencies unknown. A successful check establishes service connectivity only.
+
+### Routes
 
 | Method and path | Expected behaviour | First milestone |
 |---|---|---|

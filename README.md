@@ -2,14 +2,16 @@
 
 **Where should I walk first?** A farmer marks a field once. The planned app will compare usable satellite observations, highlight patches that changed and explain what to check on the ground. A green-looking field can still contain unusual patches.
 
-**Stage as of 17 December 2026** — Local development tools and PostGIS work. We have a clickable design and a separate research preview. This repository does not yet serve a web page or a farm API. The first working milestone is a saved boundary, its area and a dated Sentinel-2 view.
+**17 December 2026** — Phase 1 runs locally. The React status page checks FastAPI, PostgreSQL and PostGIS. The initial farm schema is installed. Farmer registration and farm endpoints begin in Phase 2. The first farmer demo is planned for Phase 3.
+
+After [first-time setup](docs/SETUP.md), run `.\start.ps1` from this folder in PowerShell. Open [System status](http://127.0.0.1:5174/) or [the API health response](http://127.0.0.1:8001/api/health). Use `.\stop.ps1` in another PowerShell window to stop the stack and preserve its data.
 
 ## Joining the team
 
 If you received the handoff ZIP, extract it first. The `Crop Health Monitor` folder contains the setup snapshot. The separate `Preview/Field comparison.html` runs offline. The ZIP omits Git history, passwords, installed packages and the raw research downloads. Use the shared Git repository for collaboration once the setup snapshot is published.
 
 1. Read [Project status](docs/STATUS.md) for what exists, evidence and the next unassigned tasks.
-2. Follow [Windows setup](docs/SETUP.md). A successful setup ends with a database query and dependency checks.
+2. Follow [Windows setup](docs/SETUP.md). Verify the live status page and record [second-machine results](docs/TESTING.md).
 3. Explore the [phone prototype](https://www.figma.com/proto/vUVl6E3H2qPKFDtZHDAh6b/Crop-Health-Monitor?node-id=2-2&starting-point-node-id=2%3A2&scaling=scale-down) or [desktop prototype](https://www.figma.com/proto/vUVl6E3H2qPKFDtZHDAh6b/Crop-Health-Monitor?node-id=2-12&starting-point-node-id=2%3A12&scaling=scale-down). Both use sample readings.
 4. Read the [ten development phases](docs/ROADMAP.md), claim a task on the [Phase 1 board](docs/STATUS.md#phase-1-task-board) and follow [the contribution guide](CONTRIBUTING.md).
 

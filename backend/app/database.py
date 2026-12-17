@@ -1,0 +1,30 @@
+"""Local database settings shared by the API and Alembic."""
+from pathlib import Path
+
+import psycopg
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=ROOT / ".env", extra="ignore", hide_input_in_errors=True
+    )
+    postgres_password: SecretStr = Field(min_length=1)
+    db_port: int = Field(default=55432, ge=1, le=65535)
+
+
+def connect(database: str = "crop_monitor", **kwargs) -> psycopg.Connection:
+    settings = Settings()
+    return psycopg.connect(
+        host="127.0.0.1",
+        port=settings.db_port,
+        user="crop_monitor",
+        dbname=database,
+        password=settings.postgres_password.get_secret_value(),
+        connect_timeout=3,
+        options="-c statement_timeout=3000",
+        **kwargs,
+    )

@@ -58,7 +58,25 @@ docker compose exec -T db psql -U crop_monitor -d crop_monitor -c "SELECT curren
 
 Expect a clean dependency tree, no TypeScript errors, no broken Python requirements and a database row with `crop_monitor`, a PostGIS version and `10000`. The square checks planar arithmetic only. See [Testing](TESTING.md) for the host-to-database check.
 
-**Stop here for now.** The frontend scripts exist, but there is no page to serve or production build to run. The backend has no application entry point yet.
+## 5. Launch and stop
+
+After the initial installation, start Docker Desktop and run this one command from the project root.
+
+```powershell
+.\start.ps1
+```
+
+Wait for the ready message. Open [System status](http://127.0.0.1:5174/). The script brings up the database, applies Alembic migrations, launches the API and Vite, and verifies the proxied health response. Leave this terminal open. Use **Check again** to refresh immediately or wait 30 seconds. Expand a service to read what it checks.
+
+From another PowerShell window in the same folder, check both routes, then stop the servers and database when finished.
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8001/api/health
+Invoke-RestMethod http://127.0.0.1:5174/api/health
+.\stop.ps1
+```
+
+Ctrl+C in the launch window stops the web processes and leaves the database available. Use `.\stop.ps1` for full shutdown. The database volume persists. Restart after Python changes. Vite reloads frontend changes automatically. [Verification](TESTING.md) includes the second-machine checklist.
 
 ## Troubleshooting
 
@@ -68,6 +86,8 @@ Expect a clean dependency tree, no TypeScript errors, no broken Python requireme
 | Password authentication fails | Check the existing volume and local credentials. Preserve the volume and recover the original settings before changing anything. |
 | Database is unhealthy | Run `docker compose logs --tail 40 db` locally. Redact personal information before sharing output. |
 | Missing Python package | Confirm the command uses this project's `.venv` and includes the `geo,test` extras. |
-| Build reports missing `index.html` | The application is still pending. Use the configuration checks above. |
+| Build reports missing `index.html` | Confirm you have the Phase 1 files, including `frontend/index.html`. |
+| Port 5174 or 8001 busy | Check for an existing project window. Close only your own development server. |
+| Stale launch marker after a crash | Once you have verified both web servers and the runner have exited, remove only the leftover `.dev-running` and `.dev-stop` files from this project and restart. |
 
 Use `docker compose stop db` when finished and `docker compose up -d --wait db` to resume. Avoid removing volumes. No change to the system PostgreSQL installation is required.

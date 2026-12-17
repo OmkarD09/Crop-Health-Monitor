@@ -7,11 +7,11 @@
 | Path | What exists |
 |---|---|
 | [frontend](../frontend/package.json) | React, Vite, TypeScript, Tailwind, Leaflet, translation and chart dependencies. [Vite](../frontend/vite.config.ts) is configured to proxy `/api`. |
-| [backend](../backend/pyproject.toml) | Python package declaration, empty application package, geospatial and test extras. |
+| [backend](../backend/app/main.py) | FastAPI health endpoint, short-lived Psycopg connections, Alembic migrations and automated tests. |
 | [compose.yaml](../compose.yaml) | One database service. PostgreSQL with PostGIS and a named volume. |
 | [.env.example](../.env.example) | Local database settings. The real `.env` stays private. |
 
-Only the database runs as part of this configuration. The Figma prototype, older CropMonitor application and [standalone research preview](RESEARCH.md) are separate.
+[Start](../start.ps1) brings up the Compose database. The [development runner](../dev.py) applies migrations and serves FastAPI and Vite on loopback. The [status page](../frontend/src/App.tsx) checks the proxy at load, every 30 seconds and on demand. The Figma prototype, older CropMonitor application and [standalone research preview](RESEARCH.md) are separate.
 
 ## Proposed request and data flow
 
@@ -33,8 +33,8 @@ flowchart TD
 
 | Local service | Address | Status |
 |---|---|---|
-| Frontend | `http://127.0.0.1:5174` | Configured port, entry page pending |
-| API | `http://127.0.0.1:8001` | Proxy target only |
+| Frontend | `http://127.0.0.1:5174` | Live status page |
+| API | `http://127.0.0.1:8001` | GET /api/health |
 | Database | `127.0.0.1:55432` | Tested. Container listens on 5432. |
 
 ## Responsibilities

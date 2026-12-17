@@ -2,7 +2,13 @@
 
 [Team guide](../README.md) · [API proposal](API.md)
 
-**Running today** — PostgreSQL and PostGIS in the `db` Compose service. The database and local development role are named `crop_monitor`. Host port 55432 maps to container port 5432. The project volume is `farmdb`. There are no application migrations yet.
+**Running today** — PostgreSQL and PostGIS in the `db` Compose service. The database and local development role are named `crop_monitor`. Host port 55432 maps to container port 5432. The project volume is `farmdb`.
+
+## Initial schema
+
+[Migration 0001_farms](../backend/migrations/versions/0001_farms.py) creates `farms` and `boundaries`. Write the farm and its first boundary in the same transaction. A deferred composite foreign key checks the active version against that farm at commit. Changing the active version preserves earlier rows. The database generates geodesic area in square metres, checks polygon validity and coordinate bounds, and indexes owners and outlines.
+
+`owner_id` is a required UUID. The farmer identity table, owner permissions and API checks for distinct corners and coordinate order belong to Phase 2. Use synthetic data only. Inspect the applied revision with `.\.venv\Scripts\python.exe -m alembic -c backend/alembic.ini current`. Downgrading removes both tables. Only the disposable database test should exercise rollback.
 
 ## Proposed records
 

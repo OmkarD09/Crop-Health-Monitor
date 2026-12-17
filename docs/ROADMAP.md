@@ -2,7 +2,7 @@
 
 [Team guide](../README.md) · [Claim a task](STATUS.md) · [How to contribute](../CONTRIBUTING.md)
 
-**Start with Phase 1.** The first farmer demo is at the end of Phase 3. A farmer marks a field, saves it, checks its area and compares a dated visible image with a greenness map. This demo needs one satellite and no trained model.
+**Phase 1 runs locally.** The remaining acceptance check is a teammate repeating setup and recovery on a second computer. The first farmer demo is at the end of Phase 3. A farmer marks a field, saves it, checks its area and compares a dated visible image with a greenness map. This demo needs one satellite and no trained model.
 
 ## Delivery plan
 
