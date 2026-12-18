@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+### 18 December 2026 — Phase 3 Sentinel-2 observation and NDVI comparison
+
+- Added Earth Search Sentinel-2 Level-2A STAC search (`S01`) with scene deduplication, band/SCL asset resolution, calibration metadata preservation and retry/error classification.
+- Added minimal-window raster clipping, 10 m grid alignment, nearest-neighbour 20 m SCL masking, single-application reflectance calibration, zero-denominator NDVI masking and fractional boundary area reconciliation (`S02`).
+- Added migration `0003_analyses` (`observations`, `analyses`, `analysis_observations`), owner-scoped analysis lifecycle endpoints, protected PNG/grid delivery and startup recovery for interrupted jobs (`S03`).
+- Added **Visible**, **Compare** and **Inspect** views with synchronized bounds, touch/keyboard split slider, pixel inspection and `no_data`/`failed`/retry states in farm details (`S04`).
+- Verified with 21 backend pytest cases, live Earth Search scene retrieval (`S2C_43QDB_20261209_0_L2A`) and desktop/mobile Playwright checks (`verify_phase2.py` and `verify_phase3.py`).
+
 ### 17 December 2026 — Phase 2 farm registration
 
 - Added local account registration, sign-in, expiring sessions, sign-out, request origin checks and CSRF protection.

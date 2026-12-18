@@ -4,6 +4,57 @@ export type Boundary = { type: 'Polygon'; coordinates: Point[][] }
 export type Season = { id: string; crop: string; sowing_date: string; end_date: string | null }
 export type Farm = { id: string; name: string; area_m2: number; boundary_version: number; boundary: Boundary; seasons?: Season[] }
 export type Version = { version: number; area_m2: number; valid_from: string; boundary: Boundary }
+export type AnalysisState = 'queued' | 'running' | 'ready' | 'partial' | 'no_data' | 'failed'
+export type AnalysisSource = {
+  provider: string
+  product: string
+  scene_id: string | null
+  observed_at: string | null
+  native_resolution_m: number | null
+  crs: string | null
+  cloud_cover: number | null
+  reason: string | null
+}
+export type Analysis = {
+  id: string
+  farm_id: string
+  boundary_version: number
+  season_id: string | null
+  start_date: string
+  end_date: string
+  state: AnalysisState
+  algorithm_version: string
+  coverage_fraction: number
+  valid_area_m2: number
+  unknown_area_m2: number
+  field_area_m2: number
+  ndvi_stats: { min: number | null; max: number | null; mean: number | null; median: number | null } | null
+  sources: AnalysisSource[]
+  exclusions: Record<string, number> | null
+  layers: {
+    visible_url: string
+    ndvi_url: string
+    grid_url: string
+    bounds_wgs84: [[number, number], [number, number]]
+    resolution_m: number
+    crs: string
+  } | null
+  advisory: string | null
+  error: string | null
+  created_at: string
+  started_at: string | null
+  completed_at: string | null
+}
+export type AnalysisGrid = {
+  width: number
+  height: number
+  bounds_wgs84: [[number, number], [number, number]]
+  pixel_size_m: number
+  crs: string
+  ndvi: (number | null)[]
+  status: number[]
+  status_labels: Record<string, string>
+}
 
 let csrf = ''
 export function session(user: User | null) { csrf = user?.csrf_token || '' }

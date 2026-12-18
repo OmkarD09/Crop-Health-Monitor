@@ -1,6 +1,6 @@
 # Crop Health Monitor · AI agent handoff
 
-Updated 18 December 2026. This snapshot covers the implementation through Phase 2. **The next build is Phase 3, a dated Sentinel-2 image and greenness map for a saved farm.** Read this first, then open the linked files for the task at hand.
+Updated 18 December 2026. This snapshot covers the implementation through Phase 3. **The next build is Phase 4, expanding satellite indices (NDRE, NDMI, NDWI, EVI, SAVI) and evaluating Sentinel-1 / Resourcesat-2A / EnMAP.** Read this first, then open the linked files for the task at hand.
 
 ## What we are building
 
@@ -15,10 +15,10 @@ The first demo ends at Phase 3 with a single dated comparison. Inspection priori
 | Item | State at handoff |
 |---|---|
 | Repository | [kunalbharadi/Crop-Health-Monitor](https://github.com/kunalbharadi/Crop-Health-Monitor). Work inside the folder named `Crop Health Monitor`. The sibling `CropMonitor` is an older, independent project. |
-| Git history | Setup `8f42623` → Phase 1 `aced2d8` → Phase 2 `a13a5c9`. This guide follows those commits on `feature/phase-2-farm-registration`. Check which branch contains them before starting. |
-| Working today | Local registration, sign-in/out, multiple saved farms, area preview, editable outlines, boundary history, crop seasons and diagnostics. |
+| Git history | Setup `8f42623` → Phase 1 `aced2d8` → Phase 2 `a13a5c9` → Phase 2/3 plan `9b3252d` → Phase 3 on `feature/phase-3-sentinel-2`. |
+| Working today | Local registration, sign-in/out, multiple saved farms, area preview, editable outlines, boundary history, crop seasons, Sentinel-2 L2A search, 10 m NDVI/visible alignment, coverage reconciliation, Visible/Compare/Inspect views and diagnostics. |
 | Still open | Phase 1 task F04 needs a teammate to repeat installation and outage recovery on another computer. Phone testing used browser emulation. Password recovery and public hosting are outside the current implementation. |
-| Planned | Satellite retrieval, analysis jobs, inspection zones, evaluated AI, weather, scheduled monitoring, alerts, voice support and field validation. |
+| Planned | Additional optical indices and radar/hyperspectral sources (Phase 4), inspection zones, evaluated AI, weather, scheduled monitoring, alerts, voice support and field validation. |
 | Constraints | Keep additional spend at ₹0. Development laptop has 24 GB RAM and 6 GB GPU memory. Prefer small raster windows, bounded jobs and a CPU path. Keep secrets, private coordinates and imagery out of Git and shared logs. |
 
 Before changing code, inspect `git status -sb`, `git log -5 --oneline` and [STATUS](docs/STATUS.md). Preserve local work. When asked to start Phase 3, branch from the latest Phase 2 work including this guide. Suggested name is `feature/phase-3-sentinel-2`. If a Phase 3 branch already exists, inspect it before creating another. Follow the user's branch, commit and push instructions. Keep progress messages short.
@@ -44,7 +44,7 @@ On a new computer follow [SETUP](docs/SETUP.md) first. Generate a private local 
 | [api.ts](frontend/src/api.ts) and [main.tsx](frontend/src/main.tsx) | Typed requests through Vite's /api proxy, cookie and CSRF handling, display units and page selection. [App.tsx](frontend/src/App.tsx) is diagnostics. |
 | [main.py](backend/app/main.py) and [accounts.py](backend/app/accounts.py) | FastAPI router registration, safe errors, origin checks, scrypt password hashes, 12-hour sessions and authenticated User dependency. |
 | [farms.py](backend/app/farms.py) and [database.py](backend/app/database.py) | Owner checks, transactions, geometry validation, geodesic area, version conflict handling and Psycopg connections. |
-| [Migrations](backend/migrations/versions) | Alembic head is 0002_accounts. Existing tables are farmers, sessions, farms, boundaries and seasons. Add new revisions for new records. |
+| [Migrations](backend/migrations/versions) | Alembic head is 0003_analyses. Existing tables are farmers, sessions, farms, boundaries, seasons, observations, analyses and analysis_observations. Add new revisions for new records. |
 
 Preserve the existing data contract. A farm belongs to one authenticated owner. Its ID survives season changes. A boundary is identified by farm ID and version. The database generates area in m². Display acres by dividing by 4,046.8564224 and hectares by 10,000. GeoJSON uses longitude then latitude in WGS 84, SRID 4326. Leaflet uses latitude then longitude. Convert once. Keep old outlines available to reproduce historical analyses.
 
@@ -72,7 +72,7 @@ Prepare Python 3.12, Node, npm, Docker Compose, a project virtual environment an
 
 **Evidence** — 17 backend tests and the production build passed. Desktop and emulated mobile flows saved two farms across reload and sign-in, rejected a crossing outline and denied another account access. The live tile check and unavailable-map fallback passed. These results apply to Phase 2.
 
-### Phase 3 · First real satellite map — next
+### Phase 3 · First real satellite map — complete locally
 
 **User outcome** — Open a saved farm, select a season and date window, request an image, then compare a natural-colour view with NDVI over the identical field. Show acquisition date, source, legend and usable coverage. A single image establishes spatial differences. A claim of decline requires comparable dates.
 
@@ -87,7 +87,9 @@ Recommended implementation order follows. The provider, new schema and analysis 
 
 **First demo acceptance** — Save and reload a public test field. Verify coordinate order and area. Retrieve a real scene and demonstrate aligned imagery and NDVI with its date. Red reflectance 0.2 and NIR 0.6 must give NDVI 0.5. Cover zero denominator, partial pixels, clouds, all-cloudy results, provider outage and cross-account access. Show an honest unknown state in each affected region. Preserve a redacted evidence record and a deterministic fixture for offline regression checks.
 
-### Phase 4 · Expand satellite coverage and measurements — planned
+**Evidence** — 21 backend tests (including `test_migrations.py` upgrade/downgrade and `test_phase3.py`), `tsc --noEmit && vite build`, live Earth Search Sentinel-2 retrieval (`S2C_43QDB_20261209_0_L2A`), and desktop + mobile browser verification (`verify_phase2.py` and `verify_phase3.py`) all passed on 18 December 2026.
+
+### Phase 4 · Expand satellite coverage and measurements — next
 
 Build on the Phase 3 observation format. Each source should work independently and report unavailable coverage explicitly.
 

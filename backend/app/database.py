@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     postgres_password: SecretStr = Field(min_length=1)
     db_port: int = Field(default=55432, ge=1, le=65535)
     db_name: str = Field(default="crop_monitor", pattern=r"^[a-zA-Z0-9_]+$")
+    earth_search_stac_url: str = Field(default="https://earth-search.aws.element84.com/v1")
+    data_dir: Path = Field(default=ROOT / "data")
 
 
 def connect(database: str | None = None, **kwargs) -> psycopg.Connection:

@@ -13,6 +13,7 @@
 | D07 | Experiment only | Use open airborne hyperspectral data to study the visible-versus-spectral interaction. | Keep the demonstration separate from satellite coverage and field validation claims. |
 | D08 | Implemented 17 Dec 2026 · Codex | Use a short-lived connection per health check so the next request can recover after a database restart. Test PostgreSQL before PostGIS to distinguish a failed extension from an unreachable database. | Revisit pooling under concurrent farm workloads. The page reports unknown when a dependency cannot be checked. |
 | D09 | Implemented 17 Dec 2026 · Codex | Use a deferred active-boundary reference and database-generated geodesic area to preserve rollback consistency and prevent client-supplied area. | Phase 2 must save both rows atomically and link owner IDs to authenticated farmers. Review permissions before real data. |
+| D10 | Implemented 18 Dec 2026 · Phase 3 | Retrieve Sentinel-2 L2A via Earth Search STAC, apply STAC `raster:bands` calibration once (when GeoTIFF tags are identity), resample 20 m `SCL` nearest-neighbour, reconcile partial pixel overlap against saved field area, and store protected PNG/grid outputs under ignored `data/analyses/`. | Revisit when adding Sentinel-1/Resourcesat-2A/EnMAP or queuing across worker processes in Phase 4+. |
 
 ## Adding a decision
 

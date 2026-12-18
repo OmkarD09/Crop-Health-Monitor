@@ -1,18 +1,29 @@
+from contextlib import asynccontextmanager
 from typing import Literal
 
 import psycopg
-from fastapi import FastAPI, Response, Depends, Request
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
 
+from app.accounts import check_origin, router as accounts_router
+from app.analyses import router as analyses_router
+from app.analysis_service import recover_interrupted_analyses
 from app.database import connect
-from app.accounts import router as accounts_router, check_origin
 from app.farms import router as farms_router
 
-app = FastAPI(title="Crop Health Monitor", dependencies=[Depends(check_origin)])
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    recover_interrupted_analyses()
+    yield
+
+
+app = FastAPI(title="Crop Health Monitor", dependencies=[Depends(check_origin)], lifespan=lifespan)
 app.include_router(accounts_router)
 app.include_router(farms_router)
+app.include_router(analyses_router)
 
 
 @app.middleware("http")
@@ -26,8 +37,10 @@ async def private_responses(request: Request, call_next):
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request, exc):
     # Never echo submitted passwords or precise coordinates in error payloads.
-    issues = [{"field": ".".join(map(str, e["loc"][1:])), "message": e["msg"]}
-              for e in exc.errors()]
+    issues = [
+        {"field": ".".join(map(str, e["loc"][1:])), "message": e["msg"]}
+        for e in exc.errors()
+    ]
     return JSONResponse(status_code=422, content={"detail": issues})
 
 

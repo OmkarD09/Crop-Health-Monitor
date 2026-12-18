@@ -2,7 +2,7 @@
 
 [Team guide](../README.md) · [Data model](DATABASE.md)
 
-**Implemented** — Health, accounts, farms, boundaries and seasons are live. Vite forwards `/api` unchanged. Analysis endpoints remain proposals. See the [local OpenAPI schema](http://127.0.0.1:8001/openapi.json) and [Phase 2 implementation](PHASE2.md).
+**Implemented** — Health, accounts, farms, boundaries, seasons and Sentinel-2 analysis endpoints are live. Vite forwards `/api` unchanged. See the [local OpenAPI schema](http://127.0.0.1:8001/openapi.json) and [Phase 2 implementation](PHASE2.md).
 
 ## Accounts and farms
 
@@ -46,8 +46,11 @@ If the API cannot be reached or returns an unrecognised response, the page marks
 | `POST /api/farms` | Validate and save a boundary and initial crop. Return 201 with identifier and computed area. | Farms |
 | `GET /api/farms` | List the signed-in farmer's farms. A new farmer receives an empty list. | Farms |
 | `GET /api/farms/{farm_id}` | Return the saved shape, crop and area to its owner. | Farms |
-| `POST /api/farms/{farm_id}/analyses` | Request processing for a date range. Return 202 and an analysis ID. | First satellite |
-| `GET /api/analyses/{analysis_id}` | Return processing state, evidence and coverage when available. | First analysis |
+| `POST /api/farms/{farm_id}/analyses` | Queue Sentinel-2 analysis for `season_id` (optional), `start_date` and `end_date`. Return 202 and initial record. | Phase 3 |
+| `GET /api/farms/{farm_id}/analyses` | List past and active analyses for an owned farm, newest first. | Phase 3 |
+| `GET /api/analyses/{analysis_id}` | Return state (`queued`, `running`, `ready`, `partial`, `no_data`, `failed`), coverage, area reconciliation, sources, exclusions and layer URLs. | Phase 3 |
+| `GET /api/analyses/{analysis_id}/layers/{layer_name}` | Serve owner-checked `visible.png` or `ndvi.png` overlay. | Phase 3 |
+| `GET /api/analyses/{analysis_id}/grid` | Serve owner-checked aligned pixel NDVI values and exclusion status codes. | Phase 3 |
 
 ## Example farm request
 

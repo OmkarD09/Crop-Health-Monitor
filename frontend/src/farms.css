@@ -157,3 +157,64 @@
   .farm-help { align-items: flex-start; }
   .farm-app .eyebrow { font-size: 10px; }
 }
+
+
+/* Phase 3 · Satellite comparison & inspection */
+.sat-section { margin-top: 28px; }
+.sat-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; flex-wrap: wrap; margin-bottom: 18px; }
+.sat-subtitle { font-size: 14px; color: #6c7f6f; margin-top: 4px; }
+.sat-history { margin: 0; min-width: 240px; }
+.sat-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; align-items: end; padding-bottom: 20px; border-bottom: 1px solid #e6ece1; }
+.sat-controls label { margin: 0; }
+.sat-controls button { gap: 8px; }
+.sat-empty { background: #f3f7ee; border: 1px dashed #cdd9c6; border-radius: 12px; padding: 20px; margin-top: 18px; font-size: 14px; color: #4c6454; }
+.sat-status-box { display: flex; align-items: center; gap: 14px; background: #edf5ea; border: 1px solid #cfe0c8; border-radius: 12px; padding: 16px 18px; margin-top: 18px; }
+.sat-status-box p { font-size: 13px; color: #526a59; margin-top: 2px; }
+@keyframes sat-spin { to { transform: rotate(360deg); } }
+.sat-spin { animation: sat-spin 1.1s linear infinite; flex: none; color: #196448; }
+.sat-results { margin-top: 20px; }
+.sat-meta-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+.sat-meta-bar > div { background: #f6f9f3; border: 1px solid #e2eadc; border-radius: 11px; padding: 13px 15px; display: grid; gap: 3px; }
+.sat-meta-bar .eyebrow { margin-bottom: 2px; }
+.sat-meta-bar strong { font-size: 17px; color: #193e30; }
+.sat-meta-bar small { font-size: 12px; color: #677b6c; }
+.sat-workspace { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(250px, 1fr); gap: 22px; align-items: start; }
+.sat-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.sat-mode-group { display: inline-flex; padding: 4px; background: #edf2ea; border-radius: 10px; gap: 3px; }
+.sat-mode-group button { min-height: 36px; padding: 7px 13px; background: transparent; color: #2d5543; gap: 6px; font-size: 13px; }
+.sat-mode-group button[aria-pressed="true"] { background: #146448; color: white; }
+.sat-jumps { display: flex; gap: 8px; flex-wrap: wrap; }
+.sat-jumps button { min-height: 36px; padding: 7px 11px; font-size: 12px; }
+.sat-stage { position: relative; height: 420px; border-radius: 12px; overflow: hidden; background: #1a372c; border: 1px solid #d4dfd1; }
+.sat-stage:focus-visible { outline: 3px solid #4084d6; outline-offset: 2px; }
+.sat-map-host { width: 100%; height: 100%; z-index: 0; }
+.sat-pixel-layer { image-rendering: pixelated; image-rendering: crisp-edges; }
+.sat-split { position: absolute; top: 0; bottom: 0; width: 3px; background: white; box-shadow: 0 0 6px #0f291e80; cursor: ew-resize; touch-action: none; z-index: 500; }
+.sat-split::before { content: ''; position: absolute; inset: 0 -16px; }
+.sat-split::after { content: '‹ ›'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 38px; height: 38px; border-radius: 50%; background: white; color: #14503b; font-weight: 700; font-size: 20px; display: grid; place-items: center; box-shadow: 0 2px 8px #0f291e50; }
+.sat-badge { position: absolute; top: 12px; z-index: 510; background: #102b25e0; color: white; font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 20px; border: 1px solid #ffffff30; pointer-events: none; }
+.sat-badge-left { left: 12px; }
+.sat-badge-right { right: 12px; }
+.sat-legend { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 12px; font-size: 13px; color: #3d5648; }
+.sat-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sat-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sat-inspector { display: grid; gap: 14px; }
+.sat-spot-card { background: #f3f7ef; border: 1px solid #dce6d5; border-radius: 12px; padding: 16px; display: grid; gap: 8px; }
+.sat-spot-unknown { background: #f2f4f3; border-color: #d7deda; }
+.sat-spot-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sat-spot-head strong { font-size: 26px; color: #154030; }
+.sat-spot-head span { font-size: 12px; font-weight: 650; background: white; padding: 4px 10px; border-radius: 20px; border: 1px solid #d9e3d5; }
+.sat-spot-card p, .sat-advisory p { font-size: 13px; color: #4c6455; }
+.sat-spot-card small, .sat-scene-id { font-size: 12px; color: #6c7f70; overflow-wrap: anywhere; }
+.sat-advisory { border-top: 1px solid #e4ebe0; padding-top: 14px; display: grid; gap: 6px; }
+.sat-advisory h4 { font-size: 14px; font-weight: 650; color: #1b4333; }
+@media (max-width: 960px) {
+  .sat-meta-bar { grid-template-columns: 1fr; }
+  .sat-workspace { grid-template-columns: 1fr; }
+  .sat-stage { height: 340px; }
+}
+@media (max-width: 640px) {
+  .sat-mode-group { width: 100%; }
+  .sat-mode-group button { flex: 1; padding: 8px 6px; }
+  .sat-badge { font-size: 11px; padding: 4px 8px; }
+}

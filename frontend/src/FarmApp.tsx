@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight, Leaf, LogOut, MapPin, Plus, Sprout } from 'luc
 import { api, ApiError, session, acres, hectares, type User, type Farm, type Version, type Season } from './api'
 import FarmMap from './FarmMap'
 import BoundaryEditor from './BoundaryEditor'
+import SatelliteAnalysis from './SatelliteAnalysis'
 
 function AccountForm({ onUser }: { onUser: (u: User) => void }) {
   const [register, setRegister] = useState(false)
@@ -110,6 +111,7 @@ function FarmDetail({ farm, onEdit, onBack, onRefresh }: {
         {error && <p role="alert" className="error">{error}</p>}
       </aside>
     </div>
+    <SatelliteAnalysis farm={farm} versions={versions} />
   </main>
 }
 

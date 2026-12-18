@@ -2,7 +2,7 @@
 
 [Team guide](../README.md) · [Claim a task](STATUS.md) · [How to contribute](../CONTRIBUTING.md)
 
-**Phase 2 complete locally.** Accounts, farm storage, boundaries and area calculations pass local acceptance checks. Phase 1 second-computer setup remains open. Next is Phase 3, the first live Sentinel-2 map.
+**Phase 3 complete locally.** Accounts, farm storage, boundaries, area calculations and dated Sentinel-2 visible/NDVI comparisons pass local acceptance checks. Phase 1 second-computer setup remains open. Next is Phase 4, expanding satellite indices and radar coverage.
 
 ## Delivery plan
 
@@ -48,17 +48,17 @@ Each task has a suggested discipline. One person can cover several disciplines. 
 
 **Requires** Phase 2 for live integration. Satellite research and fixture preparation can begin earlier with the public test area.
 
-- [ ] **S01 · Data** — Search free Sentinel-2 surface reflectance scenes. Check coverage over the field, remove duplicate scenes and preserve source IDs, dates, scales, offsets and masks.
-- [ ] **S02 · Geospatial** — Clip aligned visible and near-infrared bands. Produce the visible layer, NDVI layer and valid-area fraction. Test a known value, partial pixels, clouds and zero denominators.
-- [ ] **S03 · Backend** — Implement analysis requests and status reads from the [API draft](API.md). Serve protected layers and distinguish missing data from provider errors.
-- [ ] **S04 · Frontend** — Build Visible, Compare and Inspect views with aligned layers, acquisition date, labelled legend and a useful no-image message. Follow the comparison interaction in [RESEARCH.md](RESEARCH.md).
+- [x] **S01 · Data** — Search free Sentinel-2 surface reflectance scenes. Check coverage over the field, remove duplicate scenes and preserve source IDs, dates, scales, offsets and masks.
+- [x] **S02 · Geospatial** — Clip aligned visible and near-infrared bands. Produce the visible layer, NDVI layer and valid-area fraction. Test a known value, partial pixels, clouds and zero denominators.
+- [x] **S03 · Backend** — Implement analysis requests and status reads from the [API draft](API.md). Serve protected layers and distinguish missing data from provider errors.
+- [x] **S04 · Frontend** — Build Visible, Compare and Inspect views with aligned layers, acquisition date, labelled legend and a useful no-image message. Follow the comparison interaction in [RESEARCH.md](RESEARCH.md).
 
 **First demo checklist**
 
-- [ ] Mark a public test field, save it, reload it and independently verify its area and coordinate order.
-- [ ] Retrieve a real scene and slide between the visible image and NDVI for exactly the same footprint.
-- [ ] Confirm valid plus unknown area reconciles with the saved outline. Verify cloudy pixels never appear healthy.
-- [ ] Demonstrate an all-cloudy search and a provider failure. Save test evidence with no private boundaries.
+- [x] Mark a public test field, save it, reload it and independently verify its area and coordinate order.
+- [x] Retrieve a real scene and slide between the visible image and NDVI for exactly the same footprint.
+- [x] Confirm valid plus unknown area reconciles with the saved outline. Verify cloudy pixels never appear healthy.
+- [x] Demonstrate an all-cloudy search and a provider failure. Save test evidence with no private boundaries.
 
 A single scene shows spatial differences. A claim that the crop declined requires comparable observations from different dates.
 

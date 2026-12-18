@@ -1,24 +1,35 @@
 # Project status
 
-[Team guide](../README.md) · Last checked 17 December 2026
+[Team guide](../README.md) · Last checked 18 December 2026
 
 ## What a teammate can reproduce
 
 | Work | State | Evidence and scope |
 |---|---|---|
-| New project | Local work | Phase 2 on `feature/phase-2-farm-registration`, based on Phase 1 commit `aced2d8`. |
-| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) includes accounts, farms, drawing and seasons. Diagnostics remain at /status. |
-| Backend | Running locally | Health, local account sessions, owner-scoped farms, boundary history and seasons. See the [contract](API.md). |
-| Database | Phase 2 schema | [Migration 0002_accounts](../backend/migrations/versions/0002_accounts.py) adds farmers, sessions and seasons. |
+| New project | Local work | Phase 3 on `feature/phase-3-sentinel-2`, based on `9b3252d`. |
+| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) includes accounts, farms, drawing, seasons and [satellite comparison](../frontend/src/SatelliteAnalysis.tsx). Diagnostics remain at /status. |
+| Backend | Running locally | Health, local account sessions, owner-scoped farms, boundary history, seasons and Sentinel-2 analysis jobs/layers. See the [contract](API.md). |
+| Database | Phase 3 schema | [Migration 0003_analyses](../backend/migrations/versions/0003_analyses.py) adds observations, analyses and observation links. |
 | Farmer interface | Design prototype | [Figma](https://www.figma.com/design/vUVl6E3H2qPKFDtZHDAh6b?node-id=9-3244) contains 10 mobile and 10 web screens. The 179 navigation links were checked in Figma. Voice, AI and visits are examples. |
 | Spectral comparison | Standalone experiment | [Research notes](RESEARCH.md) record the four plot counts, thresholds, sources and limits. Desktop and mobile viewport checks passed. |
-| Live monitoring | Planned | No satellite provider, weather feed, scheduler, trained stress model or live advisory is connected in this repository. |
+| Live monitoring | Sentinel-2 on demand | Earth Search Sentinel-2 L2A search and NDVI comparison work on demand. Scheduled monitoring, Sentinel-1/Resourcesat-2A/EnMAP, weather, alerts and AI remain planned. |
 
 Follow [Setup](SETUP.md) with a private local password. The older CropMonitor checkout is separate.
 
 ## Phase 1 task board
 
-**Current position** — Phase 2 is complete locally. Phase 1 second-machine acceptance remains open. Next is Phase 3, the first live Sentinel-2 map.
+**Current position** — Phase 3 is complete locally. Phase 1 second-machine acceptance remains open. Next is Phase 4, expanding satellite indices and radar coverage.
+
+## Phase 3 task board
+
+Branch is `feature/phase-3-sentinel-2`.
+
+| Task | State | Evidence |
+|---|---|---|
+| S01 · Sentinel-2 STAC search & deduplication | Done locally | [satellite.py](../backend/app/satellite.py) resolves `blue`/`green`/`red`/`nir`/`scl`, preserves `scale`/`offset`/`nodata`, deduplicates scenes and classifies outages. Tested with mocked STAC and live Earth Search scene `S2C_43QDB_20261209_0_L2A`. |
+| S02 · Raster alignment, NDVI & area reconciliation | Done locally | [geospatial.py](../backend/app/geospatial.py) reads minimal 10 m windows, resamples 20 m `SCL` nearest-neighbour, applies calibration once, masks zero denominators and clouds, and reconciles valid + unknown area (`0.08%` UTM-vs-geodesic diff on live test). |
+| S03 · Analysis schema, job lifecycle & protected layers | Done locally | [0003_analyses](../backend/migrations/versions/0003_analyses.py), [analysis_service.py](../backend/app/analysis_service.py) and [analyses.py](../backend/app/analyses.py) pass 21 pytest cases covering `ready`, `no_data`, `failed`, historical boundary binding and `401`/`404` owner isolation. |
+| S04 · Visible, Compare & Inspect UI | Done locally | [SatelliteAnalysis.tsx](../frontend/src/SatelliteAnalysis.tsx) passes `tsc --noEmit && vite build` and desktop `1366 × 1000` + mobile `390 × 844` checks in [verify_phase3.py](../verify_phase3.py) (plus [verify_phase2.py](../verify_phase2.py) regression). |
 
 ## Phase 2 task board
 
