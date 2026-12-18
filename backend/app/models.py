@@ -119,3 +119,13 @@ class InspectionUpdate(BaseModel):
         "worsening",
         "inconclusive",
     ] | None = None
+
+
+class AssistantRequest(BaseModel):
+    """Request a plain-language grounded explanation in EN, MR or HI."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    language: Literal["en", "mr", "hi"] = "en"
+    question: str | None = Field(default=None, max_length=300)
+    compare_candidates: bool = True

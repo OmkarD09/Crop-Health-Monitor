@@ -121,6 +121,53 @@ export type InspectionRecord = {
   recovery_status: string
   created_at: string
 }
+export type MlCandidateEval = {
+  name: string
+  decision: string
+  runtime_ms: number
+  peak_memory_kb: number
+  flagged_pixels: number
+  true_positives_vs_rules: number
+  false_alarms_vs_rules: number
+  misses_vs_rules: number
+  agreement_rate: number
+  reason: string
+}
+export type XgboostGate = {
+  model: string
+  decision: string
+  ready: boolean
+  counts: { total_visits: number; labeled_visits: number; labeled_farms: number; labeled_seasons: number }
+  thresholds: { min_farms: number; min_visits: number; min_seasons: number }
+  missing_evidence: string[]
+  reason: string
+}
+export type MlEvalReport = {
+  status: string
+  valid_pixels: number
+  feature_names: string[]
+  rule_baseline: { name?: string; decision: string; flagged_pixels: number; reason?: string }
+  candidates: MlCandidateEval[]
+  xgboost_gate: XgboostGate
+  summary: string
+}
+export type AssistantCandidate = {
+  candidate: string
+  model: string
+  language: 'en' | 'mr' | 'hi'
+  status: string
+  runtime_ms: number
+  decision: string
+  reason: string
+}
+export type AssistantReport = {
+  analysis_id: string
+  language: 'en' | 'mr' | 'hi'
+  question: string | null
+  source_used: string
+  answer: string
+  candidates: AssistantCandidate[]
+}
 export type AnalysisGrid = {
   layer_key?: string
   source?: string

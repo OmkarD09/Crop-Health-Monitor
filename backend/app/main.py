@@ -11,6 +11,7 @@ from app.accounts import check_origin, router as accounts_router
 from app.analyses import router as analyses_router
 from app.analysis_service import recover_interrupted_analyses
 from app.database import connect
+from app.evaluations import router as evaluations_router
 from app.farms import router as farms_router
 from app.inspections import router as inspections_router
 
@@ -26,6 +27,7 @@ app.include_router(accounts_router)
 app.include_router(farms_router)
 app.include_router(analyses_router)
 app.include_router(inspections_router)
+app.include_router(evaluations_router)
 
 
 @app.middleware("http")

@@ -57,6 +57,10 @@ If the API cannot be reached or returns an unrecognised response, the page marks
 | `GET /api/farms/{farm_id}/inspections` | List recorded farmer field visits for an owned farm, newest first. | Phase 5 |
 | `POST /api/farms/{farm_id}/inspections` | Save farmer field-walk findings independently of subsequent measurements. | Phase 5 |
 | `PATCH /api/inspections/{inspection_id}` | Update `recovery_status` or `follow_up` after later observations. | Phase 5 |
+| `POST /api/analyses/{analysis_id}/ml-eval` | Benchmark K-Means & Isolation Forest against Phase 5 rules and evaluate XGBoost gate. | Phase 6 |
+| `GET /api/analyses/{analysis_id}/ml-eval` | Read persisted ML benchmark and adoption/deferral report. | Phase 6 |
+| `POST /api/analyses/{analysis_id}/ask` | Generate grounded EN/MR/HI explanation comparing template fallback, Nemotron and Qwen. | Phase 6 |
+| `GET /api/farms/{farm_id}/ml-readiness` | Report supervised field-label counts vs XGBoost training thresholds. | Phase 6 |
 
 ## Example farm request
 

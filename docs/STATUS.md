@@ -6,10 +6,10 @@
 
 | Work | State | Evidence and scope |
 |---|---|---|
-| New project | Local work | Phase 5 on `feature/phase-5-inspection-zones`, based on Phase 4 commit `a6b23d9`. |
-| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) includes accounts, farms, drawing, seasons, multi-layer [satellite comparison](../frontend/src/SatelliteAnalysis.tsx) and [inspection zones & visits](../frontend/src/InspectionZones.tsx). Diagnostics remain at /status. |
-| Backend | Running locally | Health, local account sessions, owner-scoped farms, boundary history, seasons, Sentinel-2/Sentinel-1 analysis, priority inspection zones and field visits. See the [contract](API.md). |
-| Database | Phase 5 schema | [Migration 0005_zones_and_inspections](../backend/migrations/versions/0005_zones_and_inspections.py) adds `zones`, `inspections`, `analyses.baseline_analysis_id` and `analyses.comparison_summary`. |
+| New project | Local work | Phase 6 on `feature/phase-6-ai-evaluation`, based on Phase 5 commit `1284d71`. |
+| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) includes accounts, farms, drawing, seasons, multi-layer [satellite comparison](../frontend/src/SatelliteAnalysis.tsx), [inspection zones & visits](../frontend/src/InspectionZones.tsx) and [AI/ML evaluation](../frontend/src/AiEvaluation.tsx). Diagnostics remain at /status. |
+| Backend | Running locally | Health, local account sessions, owner-scoped farms, boundary history, seasons, Sentinel-2/Sentinel-1 analysis, priority zones, field visits, M01/M03 ML benchmarks and EN/MR/HI grounded explanations. See the [contract](API.md). |
+| Database | Phase 6 schema | [Migration 0006_ai_evaluations](../backend/migrations/versions/0006_ai_evaluations.py) adds `ai_evaluations`. |
 | Farmer interface | Design prototype | [Figma](https://www.figma.com/design/vUVl6E3H2qPKFDtZHDAh6b?node-id=9-3244) contains 10 mobile and 10 web screens. The 179 navigation links were checked in Figma. Voice, AI and visits are examples. |
 | Spectral comparison | Standalone experiment | [Research notes](RESEARCH.md) record the four plot counts, thresholds, sources and limits. Desktop and mobile viewport checks passed. |
 | Live monitoring | Sentinel-2 + Sentinel-1 on demand | Earth Search Sentinel-2 L2A (6 indices) and Planetary Computer Sentinel-1 RTC work on demand. Bhoonidhi LISS-IV and DLR EnMAP downloads report `blocked` without credentials (DLR archive STAC search & 30 m pixel check run live). Scheduled monitoring, zones, weather, alerts and AI remain planned. |
@@ -18,7 +18,19 @@ Follow [Setup](SETUP.md) with a private local password. The older CropMonitor ch
 
 ## Phase 1 task board
 
-**Current position** — Phase 5 (`Z01`–`Z03`) is complete locally. Next is Phase 6 (evaluating ML clustering/anomalies and assistant explanations against the rule baseline).
+**Current position** — Phase 6 (`M01`–`M03`) is complete locally. Phase 5 rules and the zero-GPU EN/MR/HI template fallback are retained; XGBoost training is explicitly deferred until held-out field labels accumulate. Next is Phase 7 (weather, history and monitoring).
+
+## Phase 6 task board
+
+Branch is `feature/phase-6-ai-evaluation`.
+
+| Task | State | Evidence |
+|---|---|---|
+| M01 · K-Means & Isolation Forest vs rules | Done locally | [ml_eval.py](../backend/app/ml_eval.py) benchmarks runtime, peak memory, agreement, misses and false alarms against Phase 5 rules; retains rules when unsupervised models inflate false alarms. |
+| M02 · Nemotron, Qwen & EN/MR/HI fallback | Done locally | [assistant.py](../backend/app/assistant.py) verifies dates, location, uncertainty and exact numeric grounding in English, Marathi and Hindi; rejects ungrounded/hallucinated replies and falls back to deterministic templates without a GPU. |
+| M03 · XGBoost supervised readiness gate | Done locally (Deferred) | [ml_eval.py](../backend/app/ml_eval.py) checks minimum `5` labeled farms, `25` visits and `2` seasons; returns `deferred` with missing-evidence counts until field labels exist. |
+
+30 backend pytest cases, `tsc --noEmit && vite build`, [verify_phase6.py](../verify_phase6.py) and Phases 2–5 browser regression suites passed on 18 December 2026.
 
 ## Phase 5 task board
 

@@ -2,7 +2,7 @@
 
 [Team guide](../README.md) · [Claim a task](STATUS.md) · [How to contribute](../CONTRIBUTING.md)
 
-**Phase 5 complete locally.** Transparent rule baseline, non-overlapping priority zones, separate surface-water overlay and independent farmer field visits pass local acceptance checks. Next is Phase 6, evaluating AI clustering/anomaly models and local plain-language explanations against the rule baseline.
+**Phase 6 complete locally.** K-Means, Isolation Forest, Nemotron/Qwen + EN/MR/HI template fallback and the XGBoost supervised data gate are evaluated and documented; Phase 5 rules and the zero-GPU template fallback remain authoritative. Next is Phase 7 (weather, history and scheduled monitoring).
 
 ## Delivery plan
 
@@ -87,9 +87,9 @@ A single scene shows spatial differences. A claim that the crop declined require
 
 **Requires** the Phase 5 rule baseline. Candidate models are experiments until evaluated.
 
-- [ ] **M01 · ML** — Compare K-Means zones and Isolation Forest anomalies with the baseline. Record memory, runtime, misses and false alarms where labels exist.
-- [ ] **M02 · Assistant** — Test local Nemotron and Qwen candidates on the same alerts. Check location, date, numbers and uncertainty in each language. Keep a template fallback.
-- [ ] **M03 · ML** — Evaluate XGBoost only when independent field labels and held-out farms or seasons are available. Otherwise document the missing evidence and defer training.
+- [x] **M01 · ML** — Compare K-Means zones and Isolation Forest anomalies with the baseline. Record memory, runtime, misses and false alarms where labels exist.
+- [x] **M02 · Assistant** — Test local Nemotron and Qwen candidates on the same alerts. Check location, date, numbers and uncertainty in each language. Keep a template fallback.
+- [x] **M03 · ML** — Evaluate XGBoost only when independent field labels and held-out farms or seasons are available. Otherwise document the missing evidence and defer training.
 
 **Done when** the team records which approaches to adopt or defer and why. Keep the rules if models do not demonstrate a benefit. The app must remain usable without a GPU model.
 

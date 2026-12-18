@@ -1,6 +1,6 @@
 # Crop Health Monitor · AI agent handoff
 
-Updated 18 December 2026. This snapshot covers the implementation through Phase 5 (`Z01`–`Z03`). **The next build is Phase 6, evaluating ML clustering/anomaly candidates and local plain-language explanations against the Phase 5 rule baseline.** Read this first, then open the linked files for the task at hand.
+Updated 18 December 2026. This snapshot covers the implementation through Phase 6 (`M01`–`M03`). **The next build is Phase 7, adding weather context, scheduled monitoring and alert/visit timeline history.** Read this first, then open the linked files for the task at hand.
 
 ## What we are building
 
@@ -15,10 +15,10 @@ The first demo ends at Phase 3 with a single dated comparison. Inspection priori
 | Item | State at handoff |
 |---|---|
 | Repository | [kunalbharadi/Crop-Health-Monitor](https://github.com/kunalbharadi/Crop-Health-Monitor). Work inside the folder named `Crop Health Monitor`. The sibling `CropMonitor` is an older, independent project. |
-| Git history | Setup `8f42623` → Phase 1 `aced2d8` → Phase 2 `a13a5c9` → Phase 2/3 plan `9b3252d` → Phase 3 `960b99d` → Phase 4 `a6b23d9` → Phase 5 on `feature/phase-5-inspection-zones`. |
-| Working today | Accounts, farms, editable/versioned boundaries, seasons, Sentinel-2 L2A (6 optical indices at 10 m / 20 m), Sentinel-1 RTC radar, LISS-IV & EnMAP availability checks, Visible/Compare/Inspect views, non-overlapping inspection priority zones, separate water overlay and independent farmer field visits. |
-| Still open | Phase 1 task F04 needs a second machine. Resourcesat-2A LISS-IV and EnMAP raster downloads report `blocked` until registered portal credentials are configured. Phone testing used browser emulation. |
-| Planned | Evaluated AI & plain-language assistant (Phase 6), weather, scheduled monitoring, alerts, voice support and field validation. |
+| Git history | Setup `8f42623` → Phase 1 `aced2d8` → Phase 2 `a13a5c9` → Phase 2/3 plan `9b3252d` → Phase 3 `960b99d` → Phase 4 `a6b23d9` → Phase 5 `1284d71` → Phase 6 on `feature/phase-6-ai-evaluation`. |
+| Working today | Accounts, farms, editable/versioned boundaries, seasons, Sentinel-2 L2A (6 indices), Sentinel-1 RTC radar, LISS-IV/EnMAP checks, Visible/Compare/Inspect views, non-overlapping priority zones, water overlay, farmer visits, M01/M03 benchmarks and EN/MR/HI grounded explanations without GPU. |
+| Still open | Phase 1 task F04 needs a second machine. Resourcesat-2A LISS-IV and EnMAP raster downloads require portal credentials. XGBoost training is deferred pending >= 5 labeled farms and 25 visits. Local Ollama models were unavailable on this test run (template fallback verified). |
+| Planned | Weather, scheduled monitoring & timeline history (Phase 7), full 5-tab farmer UX & accessibility (Phase 8), field validation (Phase 9) and release packaging (Phase 10). |
 | Constraints | Keep additional spend at ₹0. Development laptop has 24 GB RAM and 6 GB GPU memory. Prefer small raster windows, bounded jobs and a CPU path. Keep secrets, private coordinates and imagery out of Git and shared logs. |
 
 Before changing code, inspect `git status -sb`, `git log -5 --oneline` and [STATUS](docs/STATUS.md). Preserve local work. When asked to start Phase 3, branch from the latest Phase 2 work including this guide. Suggested name is `feature/phase-3-sentinel-2`. If a Phase 3 branch already exists, inspect it before creating another. Follow the user's branch, commit and push instructions. Keep progress messages short.
@@ -44,7 +44,7 @@ On a new computer follow [SETUP](docs/SETUP.md) first. Generate a private local 
 | [api.ts](frontend/src/api.ts) and [main.tsx](frontend/src/main.tsx) | Typed requests through Vite's /api proxy, cookie and CSRF handling, display units and page selection. [App.tsx](frontend/src/App.tsx) is diagnostics. |
 | [main.py](backend/app/main.py) and [accounts.py](backend/app/accounts.py) | FastAPI router registration, safe errors, origin checks, scrypt password hashes, 12-hour sessions and authenticated User dependency. |
 | [farms.py](backend/app/farms.py) and [database.py](backend/app/database.py) | Owner checks, transactions, geometry validation, geodesic area, version conflict handling and Psycopg connections. |
-| [Migrations](backend/migrations/versions) | Alembic head is 0005_zones_and_inspections. Existing tables are farmers, sessions, farms, boundaries, seasons, observations, analyses, analysis_observations, analysis_layers, zones and inspections. Add new revisions for new records. |
+| [Migrations](backend/migrations/versions) | Alembic head is 0006_ai_evaluations. Existing tables are farmers, sessions, farms, boundaries, seasons, observations, analyses, analysis_observations, analysis_layers, zones, inspections and ai_evaluations. Add new revisions for new records. |
 
 Preserve the existing data contract. A farm belongs to one authenticated owner. Its ID survives season changes. A boundary is identified by farm ID and version. The database generates area in m². Display acres by dividing by 4,046.8564224 and hectares by 10,000. GeoJSON uses longitude then latitude in WGS 84, SRID 4326. Leaflet uses latitude then longitude. Convert once. Keep old outlines available to reproduce historical analyses.
 

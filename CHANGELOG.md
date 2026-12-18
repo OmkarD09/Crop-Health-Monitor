@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 18 December 2026 — Phase 6 AI, ML benchmark and grounded multilingual explanations
+
+- Added K-Means (`k=4`) and Isolation Forest benchmarks against the Phase 5 rule baseline recording runtime, peak memory, agreement, misses and false alarms (`M01`).
+- Added English, Marathi and Hindi grounded explanations comparing local Ollama Nemotron/Qwen candidates against a deterministic zero-GPU template fallback with strict date/location/number/uncertainty verification (`M02`).
+- Added supervised XGBoost readiness gate deferring training until independent held-out farm and season labels accumulate (`M03`).
+- Added migration `0006_ai_evaluations`, owner-scoped evaluation/assistant endpoints, frontend `Ask AI and model evaluation` panel, and verified with 30 backend pytest cases plus Phases 2–6 Playwright browser checks.
+
 ### 18 December 2026 — Phase 5 priority inspection zones and field visits
 
 - Added transparent temporal rule baseline (`Z01`) requiring minimum 50% clear coverage, 3–45 day gaps, matching boundary versions and non-correlated source rules, with alert downgrades/withholding and source-ablation support.

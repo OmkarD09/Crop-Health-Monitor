@@ -5,6 +5,7 @@ import FarmMap from './FarmMap'
 import BoundaryEditor from './BoundaryEditor'
 import SatelliteAnalysis from './SatelliteAnalysis'
 import InspectionZones from './InspectionZones'
+import AiEvaluation from './AiEvaluation'
 
 function AccountForm({ onUser }: { onUser: (u: User) => void }) {
   const [register, setRegister] = useState(false)
@@ -120,6 +121,7 @@ function FarmDetail({ farm, onEdit, onBack, onRefresh }: {
     </div>
     <SatelliteAnalysis farm={farm} versions={versions} onAnalysesChange={handleAnalysesChange} />
     <InspectionZones farm={farm} analyses={farmAnalyses} activeAnalysis={activeAnalysis} />
+    <AiEvaluation farm={farm} activeAnalysis={activeAnalysis} />
   </main>
 }
 

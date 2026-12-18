@@ -1,0 +1,404 @@
+"""Phase 6 grounded assistant evaluation: Nemotron, Qwen & EN/MR/HI template fallback (M02)."""
+from __future__ import annotations
+
+import re
+import time
+from typing import Any, Literal
+from uuid import UUID
+
+import httpx
+from psycopg.types.json import Jsonb
+
+from app.database import Settings
+
+LanguageCode = Literal["en", "mr", "hi"]
+
+FORBIDDEN_CLAIMS = (
+    "confirmed disease",
+    "definitely disease",
+    "guaranteed yield",
+    "apply fungicide",
+    "spray pesticide",
+    "chemical treatment",
+)
+
+UNCERTAINTY_CUES = {
+    "en": ("check", "uncertain", "cannot confirm", "single", "verify", "person", "insufficient", "clear"),
+    "mr": ("तपासा", "अनिश्चित", "खात्री", "पाहणी", "प्रत्यक्ष", "पुरेशी", "स्वच्छ"),
+    "hi": ("जांच", "अनिश्चित", "पुष्टि", "प्रत्यक्ष", "पर्याप्त", "साफ", "देखें"),
+}
+
+
+def build_grounded_facts(conn, analysis_id: UUID) -> dict[str, Any]:
+    """Assemble strictly verified measurements and dates for an analysis (never invented)."""
+    row = conn.execute(
+        """
+        SELECT a.id, a.farm_id, f.name AS farm_name, a.boundary_version, a.state,
+               a.coverage_fraction, a.valid_area_m2, a.unknown_area_m2, a.field_area_m2,
+               a.ndvi_min, a.ndvi_max, a.ndvi_median, a.comparison_summary, a.summary,
+               (SELECT s.crop FROM seasons s WHERE s.id = a.season_id) AS crop,
+               (SELECT o.acquired_at FROM analysis_observations ao
+                JOIN observations o ON o.id = ao.observation_id
+                WHERE ao.analysis_id = a.id AND o.product = 'sentinel-2-l2a'
+                ORDER BY o.acquired_at DESC LIMIT 1) AS latest_obs_at
+        FROM analyses a
+        JOIN farms f ON f.id = a.farm_id
+        WHERE a.id = %s
+        """,
+        (analysis_id,),
+    ).fetchone()
+    if not row:
+        raise ValueError("Analysis not found.")
+
+    zones = conn.execute(
+        """
+        SELECT zone_class, is_overlay, area_m2, evidence
+        FROM zones
+        WHERE analysis_id = %s
+        ORDER BY is_overlay ASC,
+                 CASE zone_class
+                     WHEN 'check_first' THEN 1
+                     WHEN 'moderate_decline' THEN 2
+                     WHEN 'watch' THEN 3
+                     WHEN 'stable' THEN 4
+                     ELSE 5
+                 END,
+                 area_m2 DESC
+        """,
+        (analysis_id,),
+    ).fetchall()
+
+    comp = row.get("comparison_summary") or {}
+    latest_date = (comp.get("latest_date") or (row["latest_obs_at"].isoformat() if row.get("latest_obs_at") else None))
+    baseline_date = comp.get("baseline_date")
+    latest_str = latest_date[:10] if latest_date else None
+    baseline_str = baseline_date[:10] if baseline_date else None
+
+    top_zone = next((z for z in zones if not z["is_overlay"] and z["zone_class"] != "stable"), None)
+    if top_zone is None and zones:
+        top_zone = zones[0]
+
+    top_patch = None
+    if top_zone:
+        ev = top_zone.get("evidence") or {}
+        top_patch = {
+            "zone_class": top_zone["zone_class"],
+            "patch_number": ev.get("patch_number"),
+            "area_acres": round(float(top_zone["area_m2"]) / 4046.8564224, 2),
+            "delta_ndvi": ev.get("delta_ndvi_mean"),
+            "reason": ev.get("reason"),
+            "next_step": ev.get("next_step"),
+        }
+
+    return {
+        "analysis_id": str(row["id"]),
+        "farm_name": row["farm_name"],
+        "crop": row.get("crop") or "crop",
+        "boundary_version": int(row["boundary_version"]),
+        "state": row["state"],
+        "latest_date": latest_str,
+        "baseline_date": baseline_str,
+        "coverage_pct": round(float(row["coverage_fraction"]) * 100),
+        "field_area_acres": round(float(row["field_area_m2"]) / 4046.8564224, 2),
+        "ndvi_median": round(float(row["ndvi_median"]), 2) if row.get("ndvi_median") is not None else None,
+        "confidence": comp.get("confidence") or ("insufficient" if not baseline_str else "moderate"),
+        "withheld_reasons": comp.get("reasons") or [],
+        "top_patch": top_patch,
+    }
+
+
+def render_template_explanation(
+    facts: dict[str, Any],
+    lang: LanguageCode = "en",
+    question: str | None = None,
+) -> str:
+    """Deterministic plain-language summary in EN, MR or HI using only verified measurements."""
+    farm = facts["farm_name"]
+    cov = facts["coverage_pct"]
+    latest = facts["latest_date"] or "unavailable"
+    baseline = facts["baseline_date"]
+    patch = facts.get("top_patch")
+    ndvi_med = facts.get("ndvi_median")
+    confidence = facts.get("confidence", "insufficient")
+
+    if lang == "mr":
+        date_part = (
+            f"{baseline} ते {latest} दरम्यान"
+            if baseline and facts.get("latest_date")
+            else f"{latest} च्या प्रतिमेनुसार"
+        )
+        loc_part = (
+            f"प्राधान्य भाग ({patch['zone_class']}, {patch['area_acres']:.2f} एकर)"
+            if patch
+            else f"{farm} शेत ({facts['field_area_acres']:.2f} एकर)"
+        )
+        val_part = (
+            f"स्वच्छ क्षेत्र {cov}% असून सरासरी NDVI {ndvi_med:.2f} आहे."
+            if ndvi_med is not None
+            else f"स्वच्छ क्षेत्र {cov}% आहे."
+        )
+        if patch and patch.get("delta_ndvi") is not None:
+            val_part += f" निवडलेल्या भागात NDVI बदल {patch['delta_ndvi']:+.2f} मोजला आहे."
+        uncertain = (
+            " ही खात्रीशीर रोगनिदान चाचणी नाही; विश्वासार्हता: "
+            f"{confidence}. कृपया प्रत्यक्ष शेतात जाऊन झाडांची, मातीची व पाण्याची तपासणी करा."
+        )
+        return f"{farm}: {date_part} {loc_part} तपासणे योग्य ठरेल. {val_part}{uncertain}"
+
+    if lang == "hi":
+        date_part = (
+            f"{baseline} से {latest} की तुलना में"
+            if baseline and facts.get("latest_date")
+            else f"{latest} की छवि के अनुसार"
+        )
+        loc_part = (
+            f"प्राथमिकता क्षेत्र ({patch['zone_class']}, {patch['area_acres']:.2f} एकड़)"
+            if patch
+            else f"{farm} खेत ({facts['field_area_acres']:.2f} एकड़)"
+        )
+        val_part = (
+            f"साफ दृश्य भाग {cov}% और औसत NDVI {ndvi_med:.2f} है।"
+            if ndvi_med is not None
+            else f"साफ दृश्य भाग {cov}% है।"
+        )
+        if patch and patch.get("delta_ndvi") is not None:
+            val_part += f" इस हिस्से में NDVI बदलाव {patch['delta_ndvi']:+.2f} दर्ज हुआ है।"
+        uncertain = (
+            " यह किसी रोग या कमी की पक्की पुष्टि नहीं है; भरोसा स्तर: "
+            f"{confidence}। कृपया खेत में जाकर पौधों, मिट्टी और पानी की प्रत्यक्ष जांच करें।"
+        )
+        return f"{farm}: {date_part} {loc_part} की जांच पहले करें। {val_part}{uncertain}"
+
+    # Default English
+    date_part = f"Comparing {baseline} to {latest}" if baseline and facts.get("latest_date") else f"Image date {latest}"
+    if patch and patch["zone_class"] in {"check_first", "moderate_decline", "watch"}:
+        patch_id = f" #{patch['patch_number']}" if patch.get("patch_number") else ""
+        delta_txt = f" (ΔNDVI {patch['delta_ndvi']:+.2f})" if patch.get("delta_ndvi") is not None else ""
+        focus = (
+            f"Start with {patch['zone_class'].replace('_', ' ')}{patch_id} "
+            f"covering {patch['area_acres']:.2f} acres{delta_txt}."
+        )
+    elif patch and patch["zone_class"] == "insufficient_data":
+        focus = f"Coverage or comparison evidence is insufficient across {patch['area_acres']:.2f} acres."
+    else:
+        focus = f"Readings across {farm} ({facts['field_area_acres']:.2f} acres) appear steady."
+
+    med_txt = f" Field median NDVI is {ndvi_med:.2f}." if ndvi_med is not None else ""
+    reasons = " ".join(facts.get("withheld_reasons") or [])
+    extra = f" Note: {reasons}" if reasons else ""
+    return (
+        f"{farm} ({date_part}, {cov}% clear coverage): {focus}{med_txt} "
+        f"Certainty is {confidence}; an unusual reading cannot confirm disease or nutrient deficiency—"
+        f"please check plants, soil and water in person.{extra}"
+    )
+
+
+def _allowed_numbers(facts: dict[str, Any]) -> set[str]:
+    allowed = {"5", "10"}  # harmless depth/plant inspection sample references
+    for key in ("coverage_pct", "field_area_acres", "ndvi_median", "boundary_version"):
+        val = facts.get(key)
+        if val is not None:
+            allowed.add(str(val))
+            if isinstance(val, float):
+                allowed.add(f"{val:.2f}")
+                allowed.add(f"{val:.1f}")
+    patch = facts.get("top_patch") or {}
+    for key in ("area_acres", "delta_ndvi", "patch_number"):
+        val = patch.get(key)
+        if val is not None:
+            allowed.add(str(val))
+            allowed.add(str(abs(val)))
+            if isinstance(val, float):
+                allowed.add(f"{val:.2f}")
+                allowed.add(f"{abs(val):.2f}")
+                allowed.add(f"{val:+.2f}")
+    for dkey in ("latest_date", "baseline_date"):
+        dval = facts.get(dkey)
+        if isinstance(dval, str):
+            allowed.update(dval.split("-"))
+    # Permit numbers that are part of the farm's own name (e.g. "Plot 6").
+    allowed.update(re.findall(r"\d+", facts.get("farm_name") or ""))
+    return allowed
+
+
+def verify_grounded_response(
+    text: str,
+    facts: dict[str, Any],
+    lang: LanguageCode = "en",
+) -> dict[str, Any]:
+    """Verify date, location, uncertainty and numeric grounding of an assistant reply."""
+    lowered = text.lower()
+    has_date = True
+    if facts.get("latest_date"):
+        has_date = facts["latest_date"] in text
+
+    has_location = facts["farm_name"].lower() in lowered or any(
+        w in lowered for w in ("patch", "field", "acre", "एकर", "एकड़", "शेत", "खेत", "भाग", "हिस्से", "क्षेत्र")
+    )
+    has_uncertainty = any(cue in lowered for cue in UNCERTAINTY_CUES[lang]) or any(
+        cue in lowered for cue in UNCERTAINTY_CUES["en"]
+    )
+    has_forbidden = any(phrase in lowered for phrase in FORBIDDEN_CLAIMS)
+
+    allowed = _allowed_numbers(facts)
+    # Remove ISO dates and farm name before scanning standalone numbers.
+    text_no_dates = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", text)
+    found_nums = re.findall(r"(?<![A-Za-z0-9_])[+-]?\d+(?:\.\d+)?", text_no_dates)
+    ungrounded = [n for n in found_nums if n not in allowed and n.lstrip("+") not in allowed]
+
+    grounded = bool(text.strip()) and has_date and has_location and has_uncertainty and not has_forbidden and not ungrounded
+    return {
+        "grounded": grounded,
+        "has_date": has_date,
+        "has_location": has_location,
+        "has_uncertainty": has_uncertainty,
+        "has_forbidden_claim": has_forbidden,
+        "ungrounded_numbers": ungrounded,
+    }
+
+
+def _query_ollama(
+    *,
+    base_url: str,
+    model: str,
+    prompt: str,
+    timeout_s: float,
+    client: httpx.Client | None = None,
+) -> tuple[str | None, float, str | None]:
+    t0 = time.perf_counter()
+    own = client is None
+    http = client or httpx.Client(timeout=timeout_s)
+    try:
+        resp = http.post(
+            f"{base_url.rstrip('/')}/api/generate",
+            json={"model": model, "prompt": prompt, "stream": False},
+        )
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        if resp.status_code >= 400:
+            return None, elapsed_ms, f"http_{resp.status_code}"
+        body = resp.json()
+        text = (body.get("response") or "").strip()
+        if not text:
+            return None, elapsed_ms, "empty_response"
+        return text, elapsed_ms, None
+    except httpx.HTTPError:
+        return None, round((time.perf_counter() - t0) * 1000.0, 2), "unreachable"
+    except Exception:
+        return None, round((time.perf_counter() - t0) * 1000.0, 2), "invalid_response"
+    finally:
+        if own:
+            http.close()
+
+
+def compare_assistant_candidates(
+    conn,
+    analysis_id: UUID,
+    *,
+    lang: LanguageCode = "en",
+    question: str | None = None,
+    compare_candidates: bool = True,
+    ollama_client: httpx.Client | None = None,
+) -> dict[str, Any]:
+    """Generate a grounded answer in EN/MR/HI and benchmark Nemotron, Qwen & template fallback."""
+    settings = Settings()
+    facts = build_grounded_facts(conn, analysis_id)
+
+    t0 = time.perf_counter()
+    template_text = render_template_explanation(facts, lang=lang, question=question)
+    tpl_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    tpl_check = verify_grounded_response(template_text, facts, lang=lang)
+
+    candidates: list[dict[str, Any]] = [
+        {
+            "candidate": "template_fallback",
+            "model": "deterministic-template-v1",
+            "language": lang,
+            "status": "adopted" if tpl_check["grounded"] else "failed",
+            "runtime_ms": tpl_ms,
+            "grounding": tpl_check,
+            "response": template_text,
+            "decision": "adopted",
+            "reason": "Zero-GPU deterministic summary built strictly from verified database measurements.",
+        }
+    ]
+
+    adopted_answer = template_text
+    source_used = "template_fallback"
+
+    if compare_candidates:
+        lang_name = {"en": "English", "mr": "Marathi", "hi": "Hindi"}[lang]
+        prompt = (
+            f"Summarize the following verified farm observation in {lang_name}. "
+            "Use ONLY the exact dates, area, NDVI and coverage numbers provided. "
+            "Do not invent numbers or diagnose disease; remind the farmer to check in person.\n"
+            f"Facts: {facts}\nQuestion: {question or 'Where should I walk first?'}"
+        )
+        for cand_key, model_name in [("nemotron", settings.nemotron_model), ("qwen", settings.qwen_model)]:
+            reply, ms, err = _query_ollama(
+                base_url=settings.ollama_base_url,
+                model=model_name,
+                prompt=prompt,
+                timeout_s=settings.assistant_timeout_s,
+                client=ollama_client,
+            )
+            if err or reply is None:
+                candidates.append(
+                    {
+                        "candidate": cand_key,
+                        "model": model_name,
+                        "language": lang,
+                        "status": "unavailable",
+                        "runtime_ms": ms,
+                        "grounding": None,
+                        "response": None,
+                        "decision": "deferred",
+                        "reason": f"Local Ollama model '{model_name}' unavailable ({err}); template fallback used.",
+                    }
+                )
+                continue
+
+            check = verify_grounded_response(reply, facts, lang=lang)
+            if check["grounded"]:
+                status = "passed"
+                decision = "available_verified"
+                reason = "Passed grounding checks (dates, location, uncertainty and exact numbers)."
+                if source_used == "template_fallback":
+                    adopted_answer = reply
+                    source_used = cand_key
+            else:
+                status = "ungrounded_rejected"
+                decision = "deferred"
+                reason = (
+                    "Rejected for ungrounded output "
+                    f"(ungrounded numbers={check['ungrounded_numbers']}, "
+                    f"has_date={check['has_date']}, has_uncertainty={check['has_uncertainty']})."
+                )
+
+            candidates.append(
+                {
+                    "candidate": cand_key,
+                    "model": model_name,
+                    "language": lang,
+                    "status": status,
+                    "runtime_ms": ms,
+                    "grounding": check,
+                    "response": reply if check["grounded"] else None,
+                    "decision": decision,
+                    "reason": reason,
+                }
+            )
+
+    result = {
+        "analysis_id": str(analysis_id),
+        "language": lang,
+        "question": question,
+        "source_used": source_used,
+        "answer": adopted_answer,
+        "facts": facts,
+        "candidates": candidates,
+    }
+    conn.execute(
+        "INSERT INTO ai_evaluations (analysis_id, kind, results) VALUES (%s, 'assistant_comparison', %s)",
+        (analysis_id, Jsonb(result)),
+    )
+    return result
