@@ -78,6 +78,22 @@ Invoke-RestMethod http://127.0.0.1:5174/api/health
 
 Ctrl+C in the launch window stops the web processes and leaves the database available. Use `.\stop.ps1` for full shutdown. The database volume persists. Restart after Python changes. Vite reloads frontend changes automatically. [Verification](TESTING.md) includes the second-machine checklist.
 
+## 6. Offline Redacted Demo
+
+Run the entire 5-tab workflow without internet access, private farmer boundaries or external satellite/weather APIs using [samples/redacted_demo.json](../samples/redacted_demo.json) on an isolated temporary PostGIS database:
+
+```powershell
+.\demo_offline.ps1
+```
+
+Wait for `Offline demo ready at http://127.0.0.1:5174`, sign in with username `demo_farmer` and password printed in the terminal (`demo demonstration passphrase`), walk through **Home**, **My Farm**, **Alerts**, **Ask AI** and **Profile**, then press `Ctrl+C` to clean up servers and remove the disposable database automatically.
+
+For an automated headless smoke test of the clean migration and offline redacted demo:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/run_offline_demo.py --smoke-check
+```
+
 ## Troubleshooting
 
 | Symptom | Next check |

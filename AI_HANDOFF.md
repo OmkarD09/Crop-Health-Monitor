@@ -1,6 +1,6 @@
 # Crop Health Monitor · AI agent handoff
 
-Updated 18 December 2026. This snapshot covers the implementation through Phase 9 (`V01`–`V02`). **The next and final milestone is Phase 10 (packaging, clean install guide, redacted sample dataset/offline fallback and demo artifacts).** Read this first, then open the linked files for the task at hand.
+Updated 18 December 2026. This snapshot covers Phases 0–10 (`F01`–`H02`) implemented locally as a **`research_prototype`**. Read this first, then open the linked files for the task at hand.
 
 ## What we are building
 
@@ -15,10 +15,10 @@ The first demo ends at Phase 3 with a single dated comparison. Inspection priori
 | Item | State at handoff |
 |---|---|
 | Repository | [kunalbharadi/Crop-Health-Monitor](https://github.com/kunalbharadi/Crop-Health-Monitor). Work inside the folder named `Crop Health Monitor`. The sibling `CropMonitor` is an older, independent project. |
-| Git history | Setup `8f42623` → Phase 1 `aced2d8` → Phase 2 `a13a5c9` → Phase 2/3 plan `9b3252d` → Phase 3 `960b99d` → Phase 4 `a6b23d9` → Phase 5 `1284d71` → Phase 6 `f9570ac` → Phase 7 `e2cc6d0` → Phase 8 `fb2c7ef` → Phase 9 on `feature/phase-9-field-validation`. |
-| Working today | Consented field validation capture & prototype error report (`V01`/`V02`), 5-tab farmer UX (Home, My Farm, Alerts, Ask AI, Profile), persisted EN/MR/HI language & accessibility preferences, accounts, farms, editable/versioned boundaries, seasons, Sentinel-2/Sentinel-1 analysis, priority zones, water overlay, visits, M01–M03 AI evaluations, Open-Meteo weather context, bounded monitoring checks, deduplicated alerts and localized visit/recovery timeline. |
-| Still open | External farmer field trials remain at `0` real farms (release explicitly stays a `research_prototype` with effectiveness claims open). Phase 1 task F04 needs a second machine. Resourcesat-2A LISS-IV and EnMAP downloads require portal credentials. XGBoost training is deferred pending >= 5 labeled farms and 25 visits. |
-| Planned | Clean install packaging, redacted sample fallback and demo materials (Phase 10 `H01`–`H02`). |
+| Git history | Setup `8f42623` → Phase 1 `aced2d8` → Phase 2 `a13a5c9` → Phase 2/3 plan `9b3252d` → Phase 3 `960b99d` → Phase 4 `a6b23d9` → Phase 5 `1284d71` → Phase 6 `f9570ac` → Phase 7 `e2cc6d0` → Phase 8 `fb2c7ef` → Phase 9 `267278e` → Phase 10 on `feature/phase-10-package-demonstrate`. |
+| Working today | Full 5-tab farmer UX (EN/MR/HI), consented `V01`/`V02` validation capture & prototype report, Sentinel-2/Sentinel-1 analysis, priority zones, water overlay, visits/recovery separation, Open-Meteo weather context, bounded monitoring checks, deduplicated alerts, grounded AI templates, and self-contained offline redacted demo (`.\demo_offline.ps1`). |
+| Still open | External farmer field trials remain at `0` real farms (`research_prototype` with effectiveness claims open). Physical second-machine install (`F04`), presenter MP4 capture (`DEMO_SCRIPT.md`), credentialed LISS-IV/EnMAP downloads, and XGBoost training (`>= 5` labeled farms, `25` visits) remain open. |
+| Planned | Team demo presentation/video capture, second-machine verification (`F04`), and external farmer field trials. |
 | Constraints | Keep additional spend at ₹0. Development laptop has 24 GB RAM and 6 GB GPU memory. Prefer small raster windows, bounded jobs and a CPU path. Keep secrets, private coordinates and imagery out of Git and shared logs. |
 
 Before changing code, inspect `git status -sb`, `git log -5 --oneline` and [STATUS](docs/STATUS.md). Preserve local work. When asked to start Phase 3, branch from the latest Phase 2 work including this guide. Suggested name is `feature/phase-3-sentinel-2`. If a Phase 3 branch already exists, inspect it before creating another. Follow the user's branch, commit and push instructions. Keep progress messages short.

@@ -1,0 +1,50 @@
+{
+  "provenance": "Synthetic & redacted demonstration fixture (non-diagnostic, synthetic coordinates only)",
+  "synthetic_redacted": true,
+  "account": {
+    "username": "demo_farmer",
+    "display_name": "Demo Farmer (Redacted)",
+    "password": "demo demonstration passphrase",
+    "preferred_language": "en"
+  },
+  "farm": {
+    "name": "Redacted Sample Cotton Plot",
+    "crop": "Cotton",
+    "sowing_date": "2026-06-15",
+    "split_role": "evaluation",
+    "consent_recorded": true,
+    "consent_note": "Synthetic demonstration consent record",
+    "boundary": {
+      "type": "Polygon",
+      "coordinates": [[[75.0, 19.0], [75.002, 19.0], [75.002, 19.002], [75.0, 19.002], [75.0, 19.0]]]
+    }
+  },
+  "scenes": {
+    "baseline": {
+      "scene_id": "S2A_DEMO_BASELINE_L2A",
+      "start_date": "2026-11-15",
+      "end_date": "2026-11-25",
+      "acquired_at": "2026-11-20T05:30:00Z"
+    },
+    "latest": {
+      "scene_id": "S2B_DEMO_LATEST_L2A",
+      "start_date": "2026-12-10",
+      "end_date": "2026-12-18",
+      "acquired_at": "2026-12-14T05:30:00Z"
+    }
+  },
+  "sample_visit": {
+    "patch_label": "Check first #1",
+    "findings": "Sample observation: lower leaves show mild wilting along east irrigation row; topsoil feels dry.",
+    "condition_tag": "water_stress",
+    "follow_up": "Recheck moisture 48 hours after irrigation.",
+    "recovery_status": "improving"
+  },
+  "sample_validation": {
+    "sample_group": "flagged_patch",
+    "predicted_flagged": true,
+    "crop_stage": "boll_formation",
+    "ground_outcome": "confirmed_issue",
+    "notes": "Synthetic demonstration validation sample"
+  }
+}

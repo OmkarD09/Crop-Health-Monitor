@@ -6,7 +6,7 @@
 
 | Work | State | Evidence and scope |
 |---|---|---|
-| New project | Local work | Phase 9 on `feature/phase-9-field-validation`, based on Phase 8 commit `fb2c7ef`. |
+| New project | Local work | Phase 10 on `feature/phase-10-package-demonstrate`, based on Phase 9 commit `267278e`. |
 | Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) provides the 5-tab UX ([Home](../frontend/src/HomeView.tsx), My Farm with [satellite comparison](../frontend/src/SatelliteAnalysis.tsx) & [inspection zones](../frontend/src/InspectionZones.tsx) + V01 consent/samples, Alerts with [weather, monitoring & timeline](../frontend/src/WeatherMonitoring.tsx), [Ask AI](../frontend/src/AiEvaluation.tsx) and [Profile](../frontend/src/ProfileView.tsx) + V01/V02 report). Diagnostics remain at /status. |
 | Backend | Running locally | Health, sessions, persisted EN/MR/HI & accessibility preferences, farms (consent & split designation), boundaries, seasons, Sentinel-2/Sentinel-1 analysis, priority zones, visits, M01–M03 AI evaluations, Open-Meteo weather cache, bounded monitoring checks, localized alerts/timeline and validation metrics/telemetry. See the [contract](API.md). |
 | Database | Phase 9 schema | [Migration 0009_field_validation](../backend/migrations/versions/0009_field_validation.py) adds `split_role`, `consent_recorded`, `consent_note`, `consented_at` on `farms` and `validation_samples`. |
@@ -18,7 +18,18 @@ Follow [Setup](SETUP.md) with a private local password. The older CropMonitor ch
 
 ## Phase 1 task board
 
-**Current position** — Phase 9 (`V01`–`V02` infrastructure, regression/outage/resource report and prototype classification) is complete locally. Next is Phase 10 (`H01`–`H02` clean packaging, sample offline fallback and demonstration).
+**Current position** — Phases 1–10 deliverables are complete locally (`Research prototype`). Remaining physical/external team steps: second-machine install verification (`F04`), presenter MP4 capture using [DEMO_SCRIPT.md](DEMO_SCRIPT.md), and consenting field trials.
+
+## Phase 10 task board
+
+Branch is `feature/phase-10-package-demonstrate`.
+
+| Task | State | Evidence |
+|---|---|---|
+| H01 · Config, clean install & offline redacted demo | Done locally | Updated [.env.example](../.env.example), [README.md](../README.md) and [SETUP.md](SETUP.md); added [samples/redacted_demo.json](../samples/redacted_demo.json), [scripts/run_offline_demo.py](../scripts/run_offline_demo.py) (`--smoke-check` passed) and `.\demo_offline.ps1`; verified fresh DB migration & redacted offline pipeline in [test_phase10.py](../backend/tests/test_phase10.py). Second-machine run (`F04`) remains open externally. |
+| H02 · Architecture diagram, report, slides & storyboard | Done locally (video capture ready) | Updated [ARCHITECTURE.md](ARCHITECTURE.md) and authored [PROJECT_REPORT.md](PROJECT_REPORT.md), [DEMO_SLIDES.md](DEMO_SLIDES.md) and [DEMO_SCRIPT.md](DEMO_SCRIPT.md) with explicit Live / Offline Redacted / Archived / Illustrative view labels. |
+
+38 backend pytest cases (`61.84s`), `scripts/run_offline_demo.py --smoke-check`, `tsc --noEmit && vite build` and Phases 2–9 Playwright acceptance suites pass on 18 December 2026.
 
 ## Phase 9 task board
 

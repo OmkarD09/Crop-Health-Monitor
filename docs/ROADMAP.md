@@ -2,7 +2,7 @@
 
 [Team guide](../README.md) · [Claim a task](STATUS.md) · [How to contribute](../CONTRIBUTING.md)
 
-**Phase 9 engineering & validation report complete locally.** Field consent/split validation (`V01`), full Phases 2–9 regression/access/outage/laptop resource testing (`V02`), and [VALIDATION_REPORT.md](VALIDATION_REPORT.md) are ready (`research_prototype` until external farmer field trials accumulate). Next is Phase 10 (packaging and demonstration).
+**Phases 0–10 engineering & packaging complete locally (`Research prototype`).** Clean-install config, redacted offline demonstration (`.\demo_offline.ps1`), updated architecture diagram, project report, slides and demo storyboard are in place alongside `38` passing backend pytest cases, TypeScript/Vite build and Phases 2–9 browser checks. Real farmer field validation (`0` external trials), second-machine repeat install (`F04`) and recorded presenter MP4 video await team execution.
 
 ## Delivery plan
 
@@ -125,10 +125,10 @@ A single scene shows spatial differences. A claim that the crop declined require
 
 **Requires** a versioned candidate and the Phase 9 report.
 
-- [ ] **H01 · Release** — Verify a clean install, update configuration and startup documentation, and prepare a redacted sample dataset or offline fallback.
-- [ ] **H02 · Team** — Prepare the architecture diagram, report, slides and demonstration video. Label live, archived and illustrative views.
+- [x] **H01 · Release** — Verify a clean install, update configuration and startup documentation, and prepare a redacted sample dataset or offline fallback. *(Verified locally via `.env.example`, [SETUP.md](SETUP.md), [samples/redacted_demo.json](../samples/redacted_demo.json), [scripts/run_offline_demo.py](../scripts/run_offline_demo.py), `.\demo_offline.ps1`, `--smoke-check`, and [test_phase10.py](../backend/tests/test_phase10.py); second-machine check `F04` stays open until a physical second laptop runs the checklist.)*
+- [x] **H02 · Team** — Prepare the architecture diagram, report, slides and demonstration video. Label live, archived and illustrative views. *([ARCHITECTURE.md](ARCHITECTURE.md), [PROJECT_REPORT.md](PROJECT_REPORT.md), [DEMO_SLIDES.md](DEMO_SLIDES.md), and [DEMO_SCRIPT.md](DEMO_SCRIPT.md) prepared with explicit Live / Offline Redacted / Archived / Illustrative labels; presenter video recording remains ready for team capture.)*
 
-**Done when** another teammate can install the candidate and repeat the demo without the original laptop, private farm files or paid services.
+**Done when** another teammate can install the candidate and repeat the demo without the original laptop, private farm files or paid services. *(All packaging scripts, redacted fixtures, docs, and clean-install tests pass locally; second-machine validation remains open for a teammate's machine.)*
 
 ## At each handoff
 

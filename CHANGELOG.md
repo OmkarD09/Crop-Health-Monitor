@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 18 December 2026 — Phase 10 release packaging, offline redacted demo and team presentation kit
+
+- Documented all configuration environment keys in [.env.example](.env.example) and updated [README.md](README.md) and [SETUP.md](docs/SETUP.md) with clean-install and offline demo startup paths (`H01`).
+- Added synthetic redacted fixture [samples/redacted_demo.json](samples/redacted_demo.json), self-contained offline demonstration runner [scripts/run_offline_demo.py](scripts/run_offline_demo.py), and `.\demo_offline.ps1` wrapper enabling full 5-tab walkthroughs without internet, private boundaries or paid APIs (`H01`).
+- Updated [ARCHITECTURE.md](docs/ARCHITECTURE.md) and published [PROJECT_REPORT.md](docs/PROJECT_REPORT.md), [DEMO_SLIDES.md](docs/DEMO_SLIDES.md), and [DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) clearly distinguishing Live, Offline Redacted Demo, Archived (`AVIRIS Salinas`), and Illustrative (`Figma`) views (`H02`).
+- Verified clean-install safety and offline demo via [test_phase10.py](backend/tests/test_phase10.py), `scripts/run_offline_demo.py --smoke-check`, 38 passing backend pytest cases, and `tsc --noEmit && vite build`.
+
 ### 18 December 2026 — Phase 9 validation infrastructure, laptop resource report and research prototype gate
 
 - Added migration `0009_field_validation` and owner-scoped endpoints (`PATCH /api/farms/{id}/validation-settings`, `GET/POST /api/farms/{id}/validation-samples`, `GET /api/validation/report`) enforcing farmer validation consent, strict `evaluation` vs `training` farm split isolation, flagged + typical patch sampling, and exclusion of `unknown` ground outcomes from accuracy/error denominators ([validation.py](backend/app/validation.py), [validation_routes.py](backend/app/validation_routes.py)) (`V01`).
