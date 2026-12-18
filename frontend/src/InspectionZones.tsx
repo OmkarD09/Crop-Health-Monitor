@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
-import { CheckCircle2, ClipboardList, Droplets, FlaskConical, MapPin } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Droplets, FlaskConical, MapPin, Printer } from 'lucide-react'
 import {
   api,
   acres,
@@ -15,7 +15,8 @@ import {
   type ZonesPayload,
 } from './api'
 import { ZONE_CLASS_NAMES, ZONE_SYMBOLS } from './i18n'
-import { createBasemapLayer, type BasemapId } from './basemaps'
+import { mountBasemap, type BasemapId } from './basemaps'
+import BasemapSwitch from './BasemapSwitch'
 
 const ZONE_COLORS: Record<ZoneClass, string> = {
   check_first: '#de4f2b',
@@ -63,7 +64,7 @@ function ZoneMap({
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
-  const basemapLayerRef = useRef<L.TileLayer | null>(null)
+  const basemapCleanupRef = useRef<(() => void) | null>(null)
   const groupRef = useRef<L.LayerGroup | null>(null)
   const fittedRef = useRef(false)
   const [tileError, setTileError] = useState(false)
@@ -84,18 +85,16 @@ function ZoneMap({
     }).setView([20.1, 75.2], 7)
     L.control.zoom({ position: 'bottomright' }).addTo(m)
     mapRef.current = m
-    const tiles = createBasemapLayer(basemapRef.current).addTo(m)
-    tiles.on('tileerror', () => setTileError(true))
-    tiles.on('tileload', () => setTileError(false))
-    basemapLayerRef.current = tiles
+    basemapCleanupRef.current = mountBasemap(m, basemapRef.current, setTileError)
     groupRef.current = L.layerGroup().addTo(m)
     const obs = new ResizeObserver(() => m.invalidateSize())
     obs.observe(hostRef.current)
     return () => {
       obs.disconnect()
+      basemapCleanupRef.current?.()
+      basemapCleanupRef.current = null
       m.remove()
       mapRef.current = null
-      basemapLayerRef.current = null
       groupRef.current = null
       fittedRef.current = false
     }
@@ -104,15 +103,9 @@ function ZoneMap({
   useEffect(() => {
     const m = mapRef.current
     if (!m) return
-    if (basemapLayerRef.current) {
-      basemapLayerRef.current.removeFrom(m)
-      basemapLayerRef.current = null
-    }
+    basemapCleanupRef.current?.()
     setTileError(false)
-    const nextTiles = createBasemapLayer(basemap).addTo(m)
-    nextTiles.on('tileerror', () => setTileError(true))
-    nextTiles.on('tileload', () => setTileError(false))
-    basemapLayerRef.current = nextTiles
+    basemapCleanupRef.current = mountBasemap(m, basemap, setTileError)
   }, [basemap])
 
   useEffect(() => {
@@ -153,7 +146,7 @@ function ZoneMap({
       <div className="map-canvas zone-map-canvas" ref={hostRef} aria-label="Priority inspection zones map" />
       {tileError && (
         <p className="map-note" role="status">
-          Background {basemap === 'satellite' ? 'satellite' : 'street'} map tiles could not load.
+          Background {basemap === 'street' ? 'street' : 'satellite'} map tiles could not load.
           Your field inspection zone polygons remain active.
         </p>
       )}
@@ -486,6 +479,11 @@ export default function InspectionZones({
             <button type="button" className="secondary" onClick={() => void recomputeZones()} disabled={busy}>
               {busy ? 'Updating…' : 'Refresh zones'}
             </button>
+            {zonesData && (
+              <button type="button" className="secondary" onClick={() => window.print()}>
+                <Printer size={15} aria-hidden="true" /> Print walk sheet
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -501,24 +499,7 @@ export default function InspectionZones({
           <div>
             <div className="zone-toolbar">
               <div className="sat-layer-controls">
-                <div className="gmap-basemap-switch" role="group" aria-label="Zones background map">
-                  <button
-                    type="button"
-                    className={basemap === 'street' ? 'active' : ''}
-                    aria-pressed={basemap === 'street'}
-                    onClick={() => setBasemap('street')}
-                  >
-                    Street
-                  </button>
-                  <button
-                    type="button"
-                    className={basemap === 'satellite' ? 'active' : ''}
-                    aria-pressed={basemap === 'satellite'}
-                    onClick={() => setBasemap('satellite')}
-                  >
-                    Satellite
-                  </button>
-                </div>
+                <BasemapSwitch basemap={basemap} onChange={setBasemap} ariaLabel="Zones background map" />
 
                 <div className="sat-overlay-controls" role="group" aria-label="Inspection zone overlay controls">
                   <label className="sat-overlay-toggle">
@@ -690,6 +671,62 @@ export default function InspectionZones({
             </form>
           </aside>
         </div>
+      )}
+
+      {zonesData && (
+        <section className="print-walk-sheet" aria-label="Printable field walk checklist">
+          <div className="print-sheet-header">
+            <div>
+              <h2>Crop Health Monitor · Field Walk Sheet</h2>
+              <p>
+                <strong>Farm:</strong> {farm.name} · <strong>Area:</strong> {acres(farm.area_m2)} acres (
+                {hectares(farm.area_m2)} ha) · <strong>Outline:</strong> v
+                {activeAnalysis?.boundary_version ?? farm.boundary_version}
+              </p>
+              <p>
+                <strong>Certainty:</strong> {summary?.confidence || 'insufficient'}
+                {summary?.independent_sources?.length
+                  ? ` · Sources: ${summary.independent_sources.join(', ')}`
+                  : ''}
+              </p>
+            </div>
+            <small>Generated for offline walk-through inspection; verify on foot before treatment.</small>
+          </div>
+          <table className="print-sheet-table">
+            <thead>
+              <tr>
+                <th>Check</th>
+                <th>Priority Zone</th>
+                <th>Area</th>
+                <th>ΔNDVI</th>
+                <th>What to Inspect / Reason</th>
+                <th>Walk Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {priorityZones.map(z => (
+                <tr key={z.id}>
+                  <td>[ ]</td>
+                  <td>
+                    {ZONE_SYMBOLS[z.zone_class]} {lang === 'en' ? z.label : zNames[z.zone_class]}
+                    {z.evidence.patch_number ? ` #${z.evidence.patch_number}` : ''}
+                  </td>
+                  <td>{acres(z.area_m2)} ac</td>
+                  <td>
+                    {z.evidence.delta_ndvi_mean != null
+                      ? `${z.evidence.delta_ndvi_mean >= 0 ? '+' : ''}${z.evidence.delta_ndvi_mean.toFixed(2)}`
+                      : '—'}
+                  </td>
+                  <td>
+                    <div>{z.evidence.next_step}</div>
+                    <small>{z.evidence.reason}</small>
+                  </td>
+                  <td className="print-notes-cell" />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       )}
 
       <div className="visit-history">

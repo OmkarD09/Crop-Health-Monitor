@@ -32,7 +32,7 @@
 .farm-app .panel-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
 .panel-title > span { font-size: 12px; color: #6a7f6b; }
 .farm-app .editor-grid { display: grid; grid-template-columns: minmax(0,1.9fr) minmax(270px,1fr); gap: 25px; align-items: start; }
-.farm-app .map-canvas { height: 360px; border-radius: 10px; background: #e8eee2; z-index: 0; }
+.farm-app .map-canvas { height: 360px; border-radius: 10px; background: #e8eee2; position: relative; isolation: isolate; z-index: 0; }
 .farm-app .map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; }
 .farm-app .map-tools button { min-height: 36px; padding: 7px 10px; font-size: 12px; }
 .map-tools > span { font-size: 12px; color: #798779; }
@@ -209,8 +209,8 @@
 .sat-advisory { border-top: 1px solid #e4ebe0; padding-top: 14px; display: grid; gap: 6px; }
 .sat-advisory h4 { font-size: 14px; font-weight: 650; color: #1b4333; }
 @media (max-width: 960px) {
-  .sat-meta-bar { grid-template-columns: 1fr; }
-  .sat-workspace { grid-template-columns: 1fr; }
+  .sat-meta-bar { grid-template-columns: minmax(0, 1fr); }
+  .sat-workspace { grid-template-columns: minmax(0, 1fr); }
   .sat-stage { height: 340px; }
 }
 @media (max-width: 640px) {
@@ -234,7 +234,7 @@
 .sat-status-no_data, .sat-status-blocked, .sat-status-insufficient_pixels { background: #eef1ef; color: #4e5e54; }
 .sat-status-failed { background: #fbeae4; color: #8c3e26; }
 @media (max-width: 720px) {
-  .sat-sources-grid { grid-template-columns: 1fr; }
+  .sat-sources-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Phase 5 · Inspection priority zones & field visit log */
@@ -271,7 +271,7 @@
 .visit-recovery { margin: 6px 0 0 !important; display: flex !important; align-items: center; gap: 10px; flex-wrap: wrap; }
 .visit-recovery select { margin-top: 0 !important; min-height: 36px !important; padding: 6px 10px !important; font-size: 13px !important; width: auto !important; }
 @media (max-width: 960px) {
-  .zone-workspace { grid-template-columns: 1fr; }
+  .zone-workspace { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Phase 6 · AI & ML evaluation panel */
@@ -592,7 +592,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 950;
+    z-index: 1200;
     background: white;
     border-top: 1px solid #d4dfd1;
     border-bottom: 0;
@@ -713,6 +713,8 @@
 }
 .gmap-basemap-switch {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 4px;
   background: #fffffffa;
   border: 1px solid #d2ddd0;
@@ -788,14 +790,19 @@
     padding-top: 4px;
   }
   .farm-app .gmap-float-btn { flex: 1; }
-  .sat-layer-controls { width: 100%; }
-  .sat-overlay-controls { width: 100%; justify-content: space-between; }
+  .sat-layer-controls { width: 100%; min-width: 0; }
+  .sat-overlay-controls { width: 100%; min-width: 0; justify-content: space-between; }
+  .sat-layer-select { width: 100%; flex-wrap: wrap; }
+  .sat-layer-select select { width: 100%; min-width: 0; }
 }
+.sat-workspace > *, .zone-workspace > * { min-width: 0; max-width: 100%; }
 .sat-layer-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 .sat-overlay-controls {
   display: inline-flex;
@@ -869,5 +876,16 @@
 .sat-provenance-banner p { margin: 0 0 6px; }
 .sat-provenance-banner p:last-child { margin-bottom: 0; }
 .zone-map-wrap { width: 100%; }
+.print-walk-sheet { display: none; }
+@media print {
+  .topbar, .farm-nav, .editor-grid, .sat-section, .zone-controls, .zone-toolbar, .zone-map-wrap,
+  .zone-patch-list, .zone-side, .visit-history, .val-trial-panel, button { display: none !important; }
+  .panel, .zone-section { border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+  .print-walk-sheet { display: block !important; color: #111; font-size: 12px; }
+  .print-sheet-header { margin-bottom: 12px; border-bottom: 2px solid #146448; padding-bottom: 8px; }
+  .print-sheet-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .print-sheet-table th, .print-sheet-table td { border: 1px solid #8aa094; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .print-notes-cell { min-width: 130px; }
+}
 
 

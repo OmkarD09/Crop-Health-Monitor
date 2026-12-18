@@ -28,6 +28,7 @@ LayerKey = Literal[
     "savi",
     "radar_vh_vv",
     "radar_change",
+    "optical_30m_ndvi",
 ]
 
 
@@ -83,6 +84,7 @@ LAYER_QUALITY_NOTES: dict[str, str] = {
     "savi": "10 m native · Soil-adjusted vegetation index (L=0.5); useful in partial canopy.",
     "radar_vh_vv": "10 m RTC radar · Backscatter ratio reflects structure, roughness and soil moisture (not greenness).",
     "radar_change": "10 m RTC radar · Orbit-matched temporal ΔVH dB; moisture or tillage also shifts values.",
+    "optical_30m_ndvi": "30 m native (HLS/Landsat) · Fmask/QA_PIXEL cloud-masked; requires >= 12 pure interior 30 m pixels.",
 }
 
 
@@ -127,6 +129,7 @@ def _fetch_available_layers(conn, row: dict[str, Any]) -> list[dict[str, Any]]:
             WHEN 'savi' THEN 5
             WHEN 'radar_vh_vv' THEN 6
             WHEN 'radar_change' THEN 7
+            WHEN 'optical_30m_ndvi' THEN 8
             ELSE 9
         END
         """,
@@ -163,7 +166,8 @@ def _serialize_analysis(conn, row: dict[str, Any]) -> dict[str, Any]:
 
     contributing_sources: list[str] = []
     excluded_sources: list[dict[str, Any]] = []
-    for src_key in ("sentinel-2", "sentinel-1", "resourcesat-2a-liss4", "enmap"):
+    source_keys = ("sentinel-2", "sentinel-1", "resourcesat-2a-liss4", "enmap", "hls-landsat")
+    for src_key in source_keys:
         info = sources_status.get(src_key)
         if not isinstance(info, dict):
             continue
@@ -179,7 +183,10 @@ def _serialize_analysis(conn, row: dict[str, Any]) -> dict[str, Any]:
                     "note": info.get("note") or "Source did not contribute usable pixels to this run.",
                 }
             )
-    four_source_combined = len(contributing_sources) == 4
+    four_source_combined = all(
+        (sources_status.get(k) or {}).get("status") in {"ready", "partial"}
+        for k in ("sentinel-2", "sentinel-1", "resourcesat-2a-liss4", "enmap")
+    )
 
     layers = None
     if row["state"] in {"ready", "partial"} and (row.get("visible_layer_path") or available_layers):
@@ -288,7 +295,13 @@ def create_analysis(
                 ALGORITHM_VERSION,
                 field_area_m2,
                 field_area_m2,
-                Jsonb({"cloud_cover_max": data.cloud_cover_max, "include_sources": data.include_sources}),
+                Jsonb(
+                    {
+                        "cloud_cover_max": data.cloud_cover_max,
+                        "include_sources": data.include_sources,
+                        "include_hls_fallback": data.include_hls_fallback,
+                    }
+                ),
             ),
         ).fetchone()
         result = _serialize_analysis(conn, row)

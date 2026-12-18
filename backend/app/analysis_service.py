@@ -18,6 +18,7 @@ from app.geospatial import (
     ProcessedScene,
     process_scene_for_farm,
 )
+from app.hls_optical import Optical30mResult, PlanetaryComputerOptical30mProvider, evaluate_hls_landsat_30m
 from app.providers_extra import evaluate_enmap, evaluate_resourcesat_liss4
 from app.radar import PlanetaryComputerRadarProvider, RadarResult, evaluate_sentinel1
 from app.satellite import EarthSearchProvider, ProviderError, SatelliteProvider, SceneCandidate
@@ -167,8 +168,10 @@ def _build_advisory(
     processed: ProcessedScene | None,
     reason: str | None,
     radar_result: RadarResult | None = None,
+    hls_result: Optical30mResult | None = None,
 ) -> str:
     radar_ready = radar_result is not None and radar_result.status == "ready"
+    hls_ready = hls_result is not None and hls_result.status in {"ready", "partial"} and hls_result.layer is not None
     if state == "no_data":
         if reason == "cloud_or_shadow":
             return (
@@ -181,6 +184,14 @@ def _build_advisory(
         )
 
     if scene is None or processed is None:
+        if hls_ready and hls_result is not None and hls_result.scene is not None:
+            col = hls_result.scene.collection.upper()
+            obs_d = hls_result.scene.acquired_at.strftime("%Y-%m-%d")
+            radar_msg = " Sentinel-1 radar layers are also shown separately." if radar_ready else ""
+            return (
+                f"Sentinel-2 10 m was unavailable or cloudy, so 30 m {col} backup ({obs_d}) is shown "
+                f"strictly at native 30 m resolution.{radar_msg}"
+            )
         if radar_ready:
             return (
                 "Optical Sentinel-2 imagery was unavailable or cloudy in this window, "
@@ -226,6 +237,7 @@ def run_analysis(
     analysis_id: UUID,
     provider: SatelliteProvider | None = None,
     radar_provider: PlanetaryComputerRadarProvider | None = None,
+    optical_30m_provider: PlanetaryComputerOptical30mProvider | None = None,
     run_extra_sources: bool | None = None,
 ) -> None:
     """Execute a multi-source satellite analysis job and persist results or safe failures."""
@@ -345,7 +357,16 @@ def run_analysis(
         )
         sources_status["sentinel-1"] = {"source": "sentinel-1", **radar_result.summary}
 
-    # 3. Resourcesat-2A LISS-IV (D03) & EnMAP 30 m (D04)
+    # 3. Optional 30 m HLS / Landsat cloud backup when Sentinel-2 found no usable clear pixels
+    include_hls = bool(job_summary.get("include_hls_fallback")) or optical_30m_provider is not None
+    hls_result: Optical30mResult | None = None
+    if chosen_result is None and include_hls:
+        hls_result = evaluate_hls_landsat_30m(
+            polygon_geojson, job["start_date"], job["end_date"], provider=optical_30m_provider
+        )
+        sources_status["hls-landsat"] = hls_result.summary
+
+    # 4. Resourcesat-2A LISS-IV (D03) & EnMAP 30 m (D04)
     if evaluate_extras and "resourcesat-2a-liss4" in include_sources:
         sources_status["resourcesat-2a-liss4"] = evaluate_resourcesat_liss4(
             polygon_geojson, job["start_date"], job["end_date"]
@@ -356,9 +377,14 @@ def run_analysis(
         )
 
     radar_has_layers = radar_result is not None and radar_result.status == "ready" and bool(radar_result.layers)
+    hls_has_layers = (
+        hls_result is not None
+        and hls_result.status in {"ready", "partial"}
+        and hls_result.layer is not None
+    )
 
-    # Pure failure when primary optical failed and no radar layers exist.
-    if chosen_result is None and s2_error is not None and not radar_has_layers:
+    # Pure failure when primary optical failed and no fallback/radar layers exist.
+    if chosen_result is None and s2_error is not None and not radar_has_layers and not hls_has_layers:
         with connect(row_factory=dict_row) as conn:
             conn.execute(
                 """
@@ -371,10 +397,10 @@ def run_analysis(
             )
         return
 
-    # Pure no_data when neither optical nor radar produced usable layers.
-    if chosen_result is None and not radar_has_layers:
+    # Pure no_data when neither optical nor fallback/radar produced usable layers.
+    if chosen_result is None and not radar_has_layers and not hls_has_layers:
         reason = s2_reason or "no_scenes_in_window"
-        advisory = _build_advisory("no_data", None, None, reason, radar_result)
+        advisory = _build_advisory("no_data", None, None, reason, radar_result, hls_result)
         sources_meta = [
             {
                 "provider": s.provider,
@@ -447,12 +473,15 @@ def run_analysis(
         ndvi_mean = chosen_result.ndvi_mean
         ndvi_median = chosen_result.ndvi_median
     else:
-        # Optical cloudy/unavailable, but Sentinel-1 radar succeeded.
-        assert radar_result is not None
+        # Sentinel-2 cloudy/unavailable, but 30 m HLS/Landsat and/or Sentinel-1 radar succeeded.
         state = "partial"
-        advisory = _build_advisory(state, None, None, s2_reason, radar_result)
+        advisory = _build_advisory(state, None, None, s2_reason, radar_result, hls_result)
         vis_path = ndvi_path = grid_path = None
-        extra_to_persist = list(radar_result.layers)
+        extra_to_persist = []
+        if hls_has_layers and hls_result is not None and hls_result.layer is not None:
+            extra_to_persist.append(hls_result.layer)
+        if radar_has_layers and radar_result is not None:
+            extra_to_persist.extend(radar_result.layers)
         first_layer = extra_to_persist[0]
         summary_payload = {
             "advisory": advisory,
@@ -467,7 +496,11 @@ def run_analysis(
         coverage_fraction = valid_frac
         valid_area_m2 = valid_frac * field_area_m2
         unknown_area_m2 = field_area_m2 - valid_area_m2
-        ndvi_min = ndvi_max = ndvi_mean = ndvi_median = None
+        if hls_has_layers and hls_result is not None and hls_result.layer is not None:
+            st = hls_result.layer.stats
+            ndvi_min, ndvi_max, ndvi_mean, ndvi_median = st.get("min"), st.get("max"), st.get("mean"), st.get("median")
+        else:
+            ndvi_min = ndvi_max = ndvi_mean = ndvi_median = None
 
     with connect(row_factory=dict_row) as conn:
         if chosen_scene is not None:
@@ -479,6 +512,27 @@ def run_analysis(
                 ON CONFLICT DO NOTHING
                 """,
                 (analysis_id, obs_id),
+            )
+        if hls_has_layers and hls_result is not None and hls_result.scene is not None:
+            hscene = hls_result.scene
+            hobs_id = _upsert_observation(
+                conn,
+                provider=hscene.provider,
+                product=hscene.collection,
+                scene_id=hscene.scene_id,
+                acquired_at=hscene.acquired_at,
+                native_resolution_m=float(hls_result.layer.native_resolution_m) if hls_result.layer else 30.0,
+                crs=hscene.crs,
+                cloud_cover=hscene.cloud_cover,
+                quality_meta={"qa_kind": hscene.qa_kind, "adequacy": hls_result.adequacy},
+            )
+            conn.execute(
+                """
+                INSERT INTO analysis_observations (analysis_id, observation_id, role)
+                VALUES (%s, %s, 'optical_30m_fallback')
+                ON CONFLICT DO NOTHING
+                """,
+                (analysis_id, hobs_id),
             )
         if radar_has_layers and radar_result is not None and radar_result.primary_scene is not None:
             for role, rscene in [("radar_primary", radar_result.primary_scene), ("radar_baseline", radar_result.baseline_scene)]:

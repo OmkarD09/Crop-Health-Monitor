@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, Bell, FlaskConical, Globe, LogOut, ShieldAlert, Type, Volume2 } from 'lucide-react'
-import { api, type Lang, type User, type ValidationReport } from './api'
+import { api, apiUpload, type HyperspectralLabResult, type Lang, type User, type ValidationReport } from './api'
 import { LANG_LABELS, UI_COPY } from './i18n'
 
 export default function ProfileView({
@@ -30,6 +30,29 @@ export default function ProfileView({
   const p = UI_COPY[lang].profileTab
   const copy = UI_COPY[lang]
   const [report, setReport] = useState<ValidationReport | null>(null)
+  const [labTif, setLabTif] = useState<File | null>(null)
+  const [labHdr, setLabHdr] = useState<File | null>(null)
+  const [labBusy, setLabBusy] = useState(false)
+  const [labError, setLabError] = useState('')
+  const [labResult, setLabResult] = useState<HyperspectralLabResult | null>(null)
+
+  async function runHyperspectralLab(event: React.FormEvent) {
+    event.preventDefault()
+    if (!labTif) return
+    setLabBusy(true)
+    setLabError('')
+    try {
+      const form = new FormData()
+      form.append('geotiff', labTif)
+      if (labHdr) form.append('envi_hdr', labHdr)
+      const res = await apiUpload<HyperspectralLabResult>('/hyperspectral/analyze', form)
+      setLabResult(res)
+    } catch (e) {
+      setLabError((e as Error).message)
+    } finally {
+      setLabBusy(false)
+    }
+  }
 
   useEffect(() => {
     api<ValidationReport>('/validation/report')
@@ -224,6 +247,63 @@ export default function ProfileView({
           </details>
         </section>
       )}
+
+      <details className="panel val-report-card">
+        <summary>
+          <strong>Research Lab · Local GeoTIFF / ENVI Hyperspectral Analyzer</strong>
+        </summary>
+        <p className="hint" style={{ marginTop: 10 }}>
+          Upload a local EnMAP, AVIRIS, or multi-band GeoTIFF (with optional ENVI `.hdr` wavelengths) to inspect
+          PCA variance, K-Means clusters, Isolation Forest outliers, and NDVI/NDRE statistics locally at ₹0.
+          Never alters farm field alerts.
+        </p>
+        <form className="sat-controls" style={{ marginTop: 12 }} onSubmit={e => void runHyperspectralLab(e)}>
+          <label>
+            GeoTIFF raster (.tif)
+            <input
+              type="file"
+              accept=".tif,.tiff"
+              onChange={e => setLabTif(e.target.files?.[0] || null)}
+              required
+            />
+          </label>
+          <label>
+            Optional ENVI header (.hdr)
+            <input
+              type="file"
+              accept=".hdr,.txt"
+              onChange={e => setLabHdr(e.target.files?.[0] || null)}
+            />
+          </label>
+          <button type="submit" className="secondary" disabled={!labTif || labBusy}>
+            {labBusy ? 'Analyzing…' : 'Analyze GeoTIFF'}
+          </button>
+        </form>
+        {labError && <p role="alert" className="error">{labError}</p>}
+        {labResult && (
+          <div className="sat-provenance-banner">
+            <p>
+              <strong>{labResult.filename}</strong> · {labResult.raster_metadata.width}×
+              {labResult.raster_metadata.height} · {labResult.raster_metadata.band_count} bands · Band mode:{' '}
+              <code>{labResult.band_selection.mode}</code> (Red #{labResult.band_selection.red_band}, NIR #
+              {labResult.band_selection.nir_band})
+            </p>
+            <p>
+              NDVI median <strong>{labResult.ndvi_stats.median.toFixed(3)}</strong> (
+              {labResult.ndvi_stats.min.toFixed(2)} to {labResult.ndvi_stats.max.toFixed(2)})
+              {labResult.ndre_stats ? ` · NDRE median ${labResult.ndre_stats.median.toFixed(3)}` : ''} · PCA
+              variance: [{labResult.pca_explained_variance_ratio.join(', ')}] · Anomalies:{' '}
+              {labResult.anomaly_percentage}%
+            </p>
+            <img
+              src={labResult.ndvi_preview_data_url}
+              alt={`Uploaded NDVI preview for ${labResult.filename}`}
+              style={{ maxWidth: 220, borderRadius: 8, imageRendering: 'pixelated', marginTop: 6 }}
+            />
+            <p className="hint">{labResult.disclaimer}</p>
+          </div>
+        )}
+      </details>
     </div>
   )
 }

@@ -342,10 +342,63 @@ export type ValidationReport = {
   }
 }
 
+export type HyperspectralLabResult = {
+  research_only: boolean
+  disclaimer: string
+  filename: string
+  raster_metadata: {
+    width: number
+    height: number
+    sampled_width: number
+    sampled_height: number
+    band_count: number
+    crs: string | null
+    resolution: number[]
+    valid_pixels: number
+  }
+  band_selection: {
+    mode: string
+    red_band: number
+    nir_band: number
+    red_edge_band: number | null
+    has_envi_hdr: boolean
+  }
+  ndvi_stats: { min: number; max: number; mean: number; median: number }
+  ndre_stats: { mean: number; median: number; band_index: number } | null
+  pca_explained_variance_ratio: number[]
+  kmeans_clusters: Record<string, number>
+  anomaly_pixels: number
+  anomaly_percentage: number
+  spectral_profile: { band: number; wavelength_nm: number | null; mean_reflectance: number }[]
+  ndvi_preview_data_url: string
+}
+
 let csrf = ''
 export function session(user: User | null) { csrf = user?.csrf_token || '' }
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message) }
+}
+export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch('/api' + path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(30000),
+      headers: { 'X-CSRF-Token': csrf },
+      body: formData,
+    })
+  } catch { throw new ApiError(0, 'Could not reach the app. Check the connection and try again.') }
+  if (!response.ok) {
+    if (response.status === 401) window.dispatchEvent(new Event('session-expired'))
+    let message = 'Upload failed. Check the GeoTIFF format and try again.'
+    try {
+      const body = await response.json()
+      if (typeof body.detail === 'string') message = body.detail
+    } catch { /* ignore */ }
+    throw new ApiError(response.status, message)
+  }
+  return response.json() as Promise<T>
 }
 export async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
   let response: Response

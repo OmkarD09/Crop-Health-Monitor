@@ -132,11 +132,13 @@ try {
     assert.equal(await page.locator('.corner-list li').count(), 2)
     await click('Clear search')
 
-    // Background switch (Street -> Satellite -> Street) preserves corners.
+    // Background switch (Street -> Satellite -> Satellite + Labels -> Street) preserves corners.
     const editorBasemap = page.getByRole('group', { name: 'Background map layer', exact: true })
     await editorBasemap.getByRole('button', { name: 'Satellite', exact: true }).click()
     await page.getByRole('status').filter({ hasText: 'Satellite background imagery could not load' }).waitFor()
     await page.getByText('Esri', { exact: false }).waitFor()
+    assert.equal(await page.locator('.corner-list li').count(), 2)
+    await editorBasemap.getByRole('button', { name: 'Satellite + Labels', exact: true }).click()
     assert.equal(await page.locator('.corner-list li').count(), 2)
     await editorBasemap.getByRole('button', { name: 'Street', exact: true }).click()
 
@@ -229,10 +231,19 @@ try {
     await click('Get satellite image')
     await page.locator('.sat-meta-bar').getByText('2026-12-14', { exact: true }).waitFor()
 
+    // Verify Date-vs-Date Baseline NDVI swipe compare selector in Compare mode.
+    await click('Compare')
+    const compareLeftSelect = page.getByLabel('Compare against', { exact: true })
+    await compareLeftSelect.waitFor()
+    const baselineOptionVal = await compareLeftSelect.locator('option').nth(1).getAttribute('value')
+    await compareLeftSelect.selectOption(baselineOptionVal)
+    await page.locator('.sat-badge-left').getByText('Baseline NDVI (2026-11-20)', { exact: true }).waitFor()
+    await compareLeftSelect.selectOption('visible')
+
     // Switch analysis view to Inspect so single-overlay opacity is directly visible.
     await click('Inspect')
     const satBasemap = page.getByRole('group', { name: 'Background map', exact: true })
-    await satBasemap.getByRole('button', { name: 'Satellite', exact: true }).click()
+    await satBasemap.getByRole('button', { name: 'Satellite + Labels', exact: true }).click()
 
     const showOverlay = page.getByLabel('Show overlay', { exact: true })
     await showOverlay.uncheck()
@@ -264,18 +275,35 @@ try {
     assert.match(provText, /Excluded from analysis:.*Resourcesat-2A LISS-IV.*EnMAP Hyperspectral/s)
     assert.match(provText, /Four-source fusion is inactive/)
 
-    // Verify separated Zones background + priority overlay visibility + opacity.
+    // Verify separated Zones background + priority overlay visibility + opacity + printable walk sheet.
     const zonesBg = page.getByRole('group', { name: 'Zones background map', exact: true })
     await zonesBg.waitFor()
-    await zonesBg.getByRole('button', { name: 'Satellite', exact: true }).click()
+    await zonesBg.getByRole('button', { name: 'Satellite + Labels', exact: true }).click()
     const showPriority = page.getByLabel('Show priority zone overlays', { exact: true })
     await showPriority.uncheck()
     await showPriority.check()
     const zoneOpacity = page.getByLabel('Zone opacity', { exact: true })
     await zoneOpacity.fill('40')
+    await page.getByRole('button', { name: 'Print walk sheet', exact: true }).waitFor()
+    assert.ok((await page.locator('.print-walk-sheet tbody tr').count()) >= 1)
 
     await assertMapTouchTargets(page)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    if (width < 600) {
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 392), true, 'Mobile width must stay within 390px without zooming out')
+    }
+
+    // Verify Research Lab local GeoTIFF upload in Profile tab (isolated from farmer flow).
+    if (process.env.LAB_TIF_PATH) {
+      await page.getByRole('tab', { name: /Profile/i }).click()
+      await page.getByText('Research Lab · Local GeoTIFF / ENVI Hyperspectral Analyzer', { exact: true }).click()
+      await page.getByLabel('GeoTIFF raster (.tif)', { exact: true }).setInputFiles(process.env.LAB_TIF_PATH)
+      await click('Analyze GeoTIFF')
+      await page.getByText('NDVI median', { exact: false }).waitFor()
+      await page.getByText('PCA variance:', { exact: false }).waitFor()
+      await page.getByRole('tab', { name: /My Farm/i }).click()
+    }
+
     await page.screenshot({ path: 'test-results/phase11-map-' + width + '.png', fullPage: true })
 
     await context.close()

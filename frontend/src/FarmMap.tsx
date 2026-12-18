@@ -3,7 +3,8 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { LocateFixed, Maximize2 } from 'lucide-react'
 import type { Point } from './api'
-import { BASEMAPS, createBasemapLayer, type BasemapId } from './basemaps'
+import { BASEMAPS, mountBasemap, type BasemapId } from './basemaps'
+import BasemapSwitch from './BasemapSwitch'
 import LocationSearch from './LocationSearch'
 
 export type MapEditMode = 'explore' | 'drawing' | 'editing_corners'
@@ -18,7 +19,7 @@ type Props = {
 export default function FarmMap({ points, editable = false, mode = 'explore', onChange }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
-  const basemapLayer = useRef<L.TileLayer | null>(null)
+  const basemapCleanup = useRef<(() => void) | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
   const current = useRef({ points, editable, mode, onChange })
   current.current = { points, editable, mode, onChange }
@@ -57,9 +58,10 @@ export default function FarmMap({ points, editable = false, mode = 'explore', on
     observer.observe(container.current)
     return () => {
       observer.disconnect()
+      basemapCleanup.current?.()
+      basemapCleanup.current = null
       m.remove()
       map.current = null
-      basemapLayer.current = null
       layer.current = null
     }
   }, [])
@@ -67,16 +69,9 @@ export default function FarmMap({ points, editable = false, mode = 'explore', on
   useEffect(() => {
     const m = map.current
     if (!m) return
-    if (basemapLayer.current) {
-      basemapLayer.current.remove()
-      basemapLayer.current = null
-    }
+    basemapCleanup.current?.()
     setTileError(false)
-    const tiles = createBasemapLayer(basemap).addTo(m)
-    tiles.bringToBack()
-    tiles.on('tileerror', () => setTileError(true))
-    tiles.on('tileload', () => setTileError(false))
-    basemapLayer.current = tiles
+    basemapCleanup.current = mountBasemap(m, basemap, setTileError, true)
   }, [basemap])
 
   const fitted = useRef(false)
@@ -167,22 +162,7 @@ export default function FarmMap({ points, editable = false, mode = 'explore', on
         ) : (
           <span className="gmap-view-pill">Saved outline</span>
         )}
-        <div className="gmap-basemap-switch" role="group" aria-label="Background map layer">
-          <button
-            type="button"
-            aria-pressed={basemap === 'street'}
-            onClick={() => setBasemap('street')}
-          >
-            Street
-          </button>
-          <button
-            type="button"
-            aria-pressed={basemap === 'satellite'}
-            onClick={() => setBasemap('satellite')}
-          >
-            Satellite
-          </button>
-        </div>
+        <BasemapSwitch basemap={basemap} onChange={setBasemap} ariaLabel="Background map layer" />
       </div>
 
       <div className="gmap-canvas-wrap">

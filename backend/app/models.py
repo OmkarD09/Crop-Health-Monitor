@@ -20,6 +20,7 @@ class AnalysisCreate(BaseModel):
     include_sources: list[Literal["sentinel-2", "sentinel-1", "resourcesat-2a-liss4", "enmap"]] = Field(
         default_factory=lambda: ["sentinel-2", "sentinel-1", "resourcesat-2a-liss4", "enmap"]
     )
+    include_hls_fallback: bool = False
 
     @model_validator(mode="after")
     def validate_dates(self):

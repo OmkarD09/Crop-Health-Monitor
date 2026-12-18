@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { Eye, Layers, RefreshCw, Satellite, Search } from 'lucide-react'
 import { api, acres, hectares, type Analysis, type AnalysisGrid, type AvailableLayer, type Farm, type SourceEvaluation, type Version } from './api'
-import { createBasemapLayer, type BasemapId } from './basemaps'
+import { mountBasemap, type BasemapId } from './basemaps'
+import BasemapSwitch from './BasemapSwitch'
 
 type ViewMode = 'visible' | 'compare' | 'inspect'
 
@@ -20,6 +21,7 @@ const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))
 const SOURCE_TITLES: Record<string, string> = {
   'sentinel-2': 'Sentinel-2 Optical (10 m / 20 m)',
   'sentinel-1': 'Sentinel-1 Radar (10 m)',
+  'hls-landsat': 'HLS / Landsat Optical (30 m)',
   'resourcesat-2a-liss4': 'Resourcesat-2A LISS-IV (5.8 m)',
   'enmap': 'EnMAP Hyperspectral (30 m)',
 }
@@ -112,6 +114,9 @@ function SatelliteStage({
   grid,
   mode,
   basemap,
+  leftLayerUrl,
+  leftBoundsRaw,
+  leftBadgeLabel,
   overlayVisible,
   overlayOpacity,
   spot,
@@ -123,6 +128,9 @@ function SatelliteStage({
   grid: AnalysisGrid | null
   mode: ViewMode
   basemap: BasemapId
+  leftLayerUrl: string | null
+  leftBoundsRaw: [[number, number], [number, number]] | null
+  leftBadgeLabel: string
   overlayVisible: boolean
   overlayOpacity: number
   spot: SelectedSpot | null
@@ -132,7 +140,7 @@ function SatelliteStage({
   const mapHostRef = useRef<HTMLDivElement>(null)
   const splitRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
-  const basemapLayerRef = useRef<L.TileLayer | null>(null)
+  const basemapCleanupRef = useRef<(() => void) | null>(null)
   const visibleOverlayRef = useRef<L.ImageOverlay | null>(null)
   const ndviImgRef = useRef<HTMLImageElement | null>(null)
   const overlayLayerRef = useRef<L.ImageOverlay | null>(null)
@@ -146,13 +154,19 @@ function SatelliteStage({
   const fractionRef = useRef(fraction)
   const gridRef = useRef(grid)
   const onSelectRef = useRef(onSelectSpot)
-  const basemapRef = useRef(basemap)
+    const basemapRef = useRef(basemap)
+  const modeRef2 = useRef(mode)
+  const overlayVisibleRef = useRef(overlayVisible)
+  const overlayOpacityValRef = useRef(overlayOpacity)
   const overlayOpacityRef = useRef(overlayVisible ? overlayOpacity : 0)
   modeRef.current = mode
+  modeRef2.current = mode
   fractionRef.current = fraction
   gridRef.current = grid
   onSelectRef.current = onSelectSpot
   basemapRef.current = basemap
+  overlayVisibleRef.current = overlayVisible
+  overlayOpacityValRef.current = overlayOpacity
   overlayOpacityRef.current = overlayVisible ? overlayOpacity : 0
 
   const syncClip = useCallback(() => {
@@ -195,10 +209,7 @@ function SatelliteStage({
     L.control.zoom({ position: 'bottomright' }).addTo(m)
     mapRef.current = m
 
-    const tiles = createBasemapLayer(basemapRef.current).addTo(m)
-    tiles.on('tileerror', () => setTileError(true))
-    tiles.on('tileload', () => setTileError(false))
-    basemapLayerRef.current = tiles
+    basemapCleanupRef.current = mountBasemap(m, basemapRef.current, setTileError)
 
     const visiblePane = m.createPane('satVisiblePane')
     visiblePane.style.zIndex = '410'
@@ -209,17 +220,6 @@ function SatelliteStage({
     outlinePane.style.pointerEvents = 'none'
 
     const initialOpacity = overlayOpacityRef.current
-    if (layers?.visible_url && layers.bounds_wgs84) {
-      const visBounds = L.latLngBounds(layers.bounds_wgs84[0], layers.bounds_wgs84[1])
-      const visibleOverlay = L.imageOverlay(layers.visible_url, visBounds, {
-        pane: 'satVisiblePane',
-        className: 'sat-pixel-layer',
-        opacity: initialOpacity,
-        interactive: false,
-      }).addTo(m)
-      visibleOverlayRef.current = visibleOverlay
-      visibleOverlay.on('load', syncClip)
-    }
 
     const overlayUrl = activeLayer?.image_url || layers?.ndvi_url
     if (overlayUrl) {
@@ -266,9 +266,10 @@ function SatelliteStage({
 
     return () => {
       observer.disconnect()
+      basemapCleanupRef.current?.()
+      basemapCleanupRef.current = null
       m.remove()
       mapRef.current = null
-      basemapLayerRef.current = null
       visibleOverlayRef.current = null
       overlayLayerRef.current = null
       ndviImgRef.current = null
@@ -279,15 +280,30 @@ function SatelliteStage({
   useEffect(() => {
     const m = mapRef.current
     if (!m) return
-    if (basemapLayerRef.current) {
-      basemapLayerRef.current.removeFrom(m)
-      basemapLayerRef.current = null
+    if (visibleOverlayRef.current) {
+      visibleOverlayRef.current.removeFrom(m)
+      visibleOverlayRef.current = null
     }
+    if (leftLayerUrl && leftBoundsRaw) {
+      const visBounds = L.latLngBounds(leftBoundsRaw[0], leftBoundsRaw[1])
+      const visOp = overlayVisibleRef.current && modeRef2.current !== 'inspect' ? overlayOpacityValRef.current : 0
+      const visibleOverlay = L.imageOverlay(leftLayerUrl, visBounds, {
+        pane: 'satVisiblePane',
+        className: 'sat-pixel-layer',
+        opacity: visOp,
+        interactive: false,
+      }).addTo(m)
+      visibleOverlayRef.current = visibleOverlay
+      visibleOverlay.on('load', syncClip)
+    }
+  }, [analysis.id, activeLayer?.layer_key, leftLayerUrl, leftBoundsRaw, syncClip])
+
+  useEffect(() => {
+    const m = mapRef.current
+    if (!m) return
+    basemapCleanupRef.current?.()
     setTileError(false)
-    const nextTiles = createBasemapLayer(basemap).addTo(m)
-    nextTiles.on('tileerror', () => setTileError(true))
-    nextTiles.on('tileload', () => setTileError(false))
-    basemapLayerRef.current = nextTiles
+    basemapCleanupRef.current = mountBasemap(m, basemap, setTileError)
   }, [basemap])
 
   useEffect(() => {
@@ -399,8 +415,8 @@ function SatelliteStage({
             onLostPointerCapture={() => setDragging(false)}
           />
         )}
-        {overlayVisible && mode !== 'inspect' && analysis.layers?.visible_url && (
-          <span className="sat-badge sat-badge-left">Visible (natural colour)</span>
+        {overlayVisible && mode !== 'inspect' && leftLayerUrl && (
+          <span className="sat-badge sat-badge-left">{leftBadgeLabel}</span>
         )}
         {overlayVisible && mode !== 'visible' && (
           <span className="sat-badge sat-badge-right">
@@ -427,7 +443,7 @@ function SatelliteStage({
       </div>
       {tileError && (
         <p className="map-note" role="status">
-          Background {basemap === 'satellite' ? 'satellite' : 'street'} map tiles could not load.
+          Background {basemap === 'street' ? 'street' : 'satellite'} map tiles could not load.
           Your aligned satellite analysis overlays and boundary remain active.
         </p>
       )}
@@ -450,6 +466,7 @@ export default function SatelliteAnalysis({
   const [seasonId, setSeasonId] = useState(initialSeason)
   const [startDate, setStartDate] = useState(initialDates.start)
   const [endDate, setEndDate] = useState(initialDates.end)
+  const [includeHlsFallback, setIncludeHlsFallback] = useState(false)
 
   const [analyses, setAnalyses] = useState<Analysis[]>([])
   const [active, setActive] = useState<Analysis | null>(null)
@@ -457,6 +474,7 @@ export default function SatelliteAnalysis({
   const [grid, setGrid] = useState<AnalysisGrid | null>(null)
   const [spot, setSpot] = useState<SelectedSpot | null>(null)
   const [mode, setMode] = useState<ViewMode>('compare')
+  const [compareLeftId, setCompareLeftId] = useState<string>('visible')
   const [basemap, setBasemap] = useState<BasemapId>('street')
   const [overlayVisible, setOverlayVisible] = useState(true)
   const [overlayOpacity, setOverlayOpacity] = useState(0.9)
@@ -488,11 +506,43 @@ export default function SatelliteAnalysis({
     [availableLayers, selectedLayerKey]
   )
 
+  const baselineCompareOptions = useMemo(
+    () =>
+      active
+        ? analyses.filter(
+            a =>
+              a.id !== active.id &&
+              (a.state === 'ready' || a.state === 'partial') &&
+              a.boundary_version === active.boundary_version &&
+              a.layers?.ndvi_url &&
+              a.layers?.bounds_wgs84
+          )
+        : [],
+    [analyses, active]
+  )
+  const compareBaseline = useMemo(
+    () => (compareLeftId !== 'visible' ? baselineCompareOptions.find(b => b.id === compareLeftId) || null : null),
+    [baselineCompareOptions, compareLeftId]
+  )
+  const leftLayerUrl = compareBaseline?.layers?.ndvi_url || active?.layers?.visible_url || null
+  const leftBoundsRaw = compareBaseline?.layers?.bounds_wgs84 || active?.layers?.bounds_wgs84 || null
+  const leftBadgeLabel = compareBaseline
+    ? `Baseline NDVI (${formatDate(
+        compareBaseline.sources?.find(s => s.product === 'sentinel-2-l2a')?.observed_at || compareBaseline.end_date
+      )})`
+    : 'Visible (natural colour)'
+
   useEffect(() => {
-    if (active?.layers && !active.layers.visible_url && mode !== 'inspect') {
+    if (compareLeftId !== 'visible' && !baselineCompareOptions.some(b => b.id === compareLeftId)) {
+      setCompareLeftId('visible')
+    }
+  }, [baselineCompareOptions, compareLeftId])
+
+  useEffect(() => {
+    if (active?.layers && !leftLayerUrl && mode !== 'inspect') {
       setMode('inspect')
     }
-  }, [active?.id, active?.layers, mode])
+  }, [active?.id, active?.layers, leftLayerUrl, mode])
 
   const loadList = useCallback(async () => {
     try {
@@ -583,6 +633,7 @@ export default function SatelliteAnalysis({
         season_id: seasonId || null,
         start_date: startDate,
         end_date: endDate,
+        ...(includeHlsFallback ? { include_hls_fallback: true } : {}),
       })
       setActive(created)
       setAnalyses(prev => [created, ...prev])
@@ -638,7 +689,9 @@ export default function SatelliteAnalysis({
     active?.sources?.find(s =>
       currentSourceKind === 'sentinel-1'
         ? s.product === 'sentinel-1-rtc'
-        : s.product === 'sentinel-2-l2a'
+        : currentSourceKind === 'hls-landsat'
+          ? s.product.startsWith('hls') || s.product.startsWith('landsat')
+          : s.product === 'sentinel-2-l2a'
     ) || active?.sources?.[0]
   const usablePct = active ? Math.round(active.coverage_fraction * 100) : 0
   const unknownPct = 100 - usablePct
@@ -729,6 +782,14 @@ export default function SatelliteAnalysis({
           <Satellite size={17} />
           {submitting ? 'Requesting…' : 'Get satellite image'}
         </button>
+        <label className="sat-overlay-toggle" style={{ flexBasis: '100%' }}>
+          <input
+            type="checkbox"
+            checked={includeHlsFallback}
+            onChange={e => setIncludeHlsFallback(e.target.checked)}
+          />
+          Check free 30 m HLS / Landsat backup if Sentinel-2 is cloudy
+        </label>
       </form>
 
       {error && (
@@ -796,9 +857,17 @@ export default function SatelliteAnalysis({
               <span className="eyebrow">ACQUISITION DATE</span>
               <strong>{formatDate(primarySource?.observed_at)}</strong>
               <small>
-                {primarySource?.provider || (currentSourceKind === 'sentinel-1' ? 'planetary-computer' : 'earth-search')} ·{' '}
-                {currentSourceKind === 'sentinel-1' ? 'Sentinel-1 RTC' : 'Sentinel-2 L2A'} ·{' '}
-                {activeLayer?.native_resolution_m || active.layers.resolution_m} m
+                {primarySource?.provider ||
+                  (currentSourceKind === 'sentinel-1' || currentSourceKind === 'hls-landsat'
+                    ? 'planetary-computer'
+                    : 'earth-search')}{' '}
+                ·{' '}
+                {currentSourceKind === 'sentinel-1'
+                  ? 'Sentinel-1 RTC'
+                  : currentSourceKind === 'hls-landsat'
+                    ? (primarySource?.product || 'HLS / Landsat 30 m')
+                    : 'Sentinel-2 L2A'}{' '}
+                · {activeLayer?.native_resolution_m || active.layers.resolution_m} m
               </small>
             </div>
             <div>
@@ -832,24 +901,7 @@ export default function SatelliteAnalysis({
             <div>
               <div className="sat-toolbar">
                 <div className="sat-layer-controls">
-                  <div className="gmap-basemap-switch" role="group" aria-label="Background map">
-                    <button
-                      type="button"
-                      className={basemap === 'street' ? 'active' : ''}
-                      aria-pressed={basemap === 'street'}
-                      onClick={() => setBasemap('street')}
-                    >
-                      Street
-                    </button>
-                    <button
-                      type="button"
-                      className={basemap === 'satellite' ? 'active' : ''}
-                      aria-pressed={basemap === 'satellite'}
-                      onClick={() => setBasemap('satellite')}
-                    >
-                      Satellite
-                    </button>
-                  </div>
+                  <BasemapSwitch basemap={basemap} onChange={setBasemap} ariaLabel="Background map" />
 
                   <div className="sat-overlay-controls" role="group" aria-label="Crop-analysis overlay controls">
                     <label className="sat-overlay-toggle">
@@ -878,22 +930,22 @@ export default function SatelliteAnalysis({
 
                 <div className="sat-mode-group" role="group" aria-label="Satellite map view">
                   {active.layers?.visible_url && (
-                    <>
-                      <button
-                        type="button"
-                        aria-pressed={mode === 'visible'}
-                        onClick={() => setMode('visible')}
-                      >
-                        <Eye size={15} /> Visible
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={mode === 'compare'}
-                        onClick={() => setMode('compare')}
-                      >
-                        <Layers size={15} /> Compare
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      aria-pressed={mode === 'visible'}
+                      onClick={() => setMode('visible')}
+                    >
+                      <Eye size={15} /> Visible
+                    </button>
+                  )}
+                  {(active.layers?.visible_url || baselineCompareOptions.length > 0) && (
+                    <button
+                      type="button"
+                      aria-pressed={mode === 'compare'}
+                      onClick={() => setMode('compare')}
+                    >
+                      <Layers size={15} /> Compare
+                    </button>
                   )}
                   <button
                     type="button"
@@ -903,6 +955,23 @@ export default function SatelliteAnalysis({
                     <Search size={15} /> Inspect
                   </button>
                 </div>
+                {mode === 'compare' && baselineCompareOptions.length > 0 && (
+                  <div className="sat-layer-select">
+                    <label htmlFor="sat-compare-left">Compare against</label>
+                    <select
+                      id="sat-compare-left"
+                      value={compareLeftId}
+                      onChange={e => setCompareLeftId(e.target.value)}
+                    >
+                      {active.layers?.visible_url && <option value="visible">Visible (natural colour)</option>}
+                      {baselineCompareOptions.map(b => (
+                        <option key={b.id} value={b.id}>
+                          Baseline NDVI ({formatDate(b.sources?.find(s => s.product === 'sentinel-2-l2a')?.observed_at || b.end_date)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 {availableLayers.length > 1 && (
                   <div className="sat-layer-select">
                     <label htmlFor="sat-layer-select">Layer</label>
@@ -965,6 +1034,9 @@ export default function SatelliteAnalysis({
                 grid={grid}
                 mode={mode}
                 basemap={basemap}
+                leftLayerUrl={leftLayerUrl}
+                leftBoundsRaw={leftBoundsRaw}
+                leftBadgeLabel={leftBadgeLabel}
                 overlayVisible={overlayVisible}
                 overlayOpacity={overlayOpacity}
                 spot={spot}

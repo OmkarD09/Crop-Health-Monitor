@@ -46,10 +46,10 @@ If the API cannot be reached or returns an unrecognised response, the page marks
 | `POST /api/farms` | Validate and save a boundary and initial crop. Return 201 with identifier and computed area. | Farms |
 | `GET /api/farms` | List the signed-in farmer's farms. A new farmer receives an empty list. | Farms |
 | `GET /api/farms/{farm_id}` | Return the saved shape, crop and area to its owner. | Farms |
-| `POST /api/farms/{farm_id}/analyses` | Queue Sentinel-2 analysis for `season_id` (optional), `start_date` and `end_date`. Return 202 and initial record. | Phase 3 |
+| `POST /api/farms/{farm_id}/analyses` | Queue Sentinel-2 analysis for `season_id` (optional), `start_date`, `end_date`, and optional `include_hls_fallback`. Return 202 and initial record. | Phase 3 |
 | `GET /api/farms/{farm_id}/analyses` | List past and active analyses for an owned farm, newest first. | Phase 3 |
 | `GET /api/analyses/{analysis_id}` | Return state (`queued`, `running`, `ready`, `partial`, `no_data`, `failed`), coverage, area reconciliation, `sources`, `sources_status`, `contributing_sources`, `excluded_sources`, `four_source_combined`, exclusions, layer URLs and `available_layers` (`observed_at`, `coverage_fraction`, `quality_note`). | Phase 3 / Map & Satellites |
-| `GET /api/analyses/{analysis_id}/layers/{layer_name}.png` | Serve owner-checked PNG overlay (`visible`, `ndvi`, `ndre`, `ndmi`, `ndwi`, `evi`, `savi`, `radar_vh_vv`, `radar_change`). | Phase 3/4 |
+| `GET /api/analyses/{analysis_id}/layers/{layer_name}.png` | Serve owner-checked PNG overlay (`visible`, `ndvi`, `ndre`, `ndmi`, `ndwi`, `evi`, `savi`, `radar_vh_vv`, `radar_change`, `optical_30m_ndvi`). | Phase 3/4 |
 | `GET /api/analyses/{analysis_id}/grid` | Serve owner-checked aligned pixel NDVI values and exclusion status codes. | Phase 3 |
 | `GET /api/analyses/{analysis_id}/layers/{layer_name}/grid` | Serve owner-checked inspection grid for a specific optical or radar layer. | Phase 4 |
 | `GET /api/analyses/{analysis_id}/zones` | Return clipped non-overlapping priority zones, separate `possible_water` overlay and area reconciliation. | Phase 5 |
@@ -71,6 +71,7 @@ If the API cannot be reached or returns an unrecognised response, the page marks
 | `PATCH /api/farms/{farm_id}/validation-settings` | Record/update explicit farmer consent (`consent_recorded`) and dataset split (`evaluation`/`training`/`unassigned`). | Phase 9 |
 | `GET/POST /api/farms/{farm_id}/validation-samples` | List or log consented ground validation observations (flagged or typical patches, enforcing split & consent guards). | Phase 9 |
 | `GET /api/validation/report` | Generate owner-scoped confusion matrix (`unknown` excluded), `research_prototype` classification, limits & laptop telemetry. | Phase 9 |
+| `POST /api/hyperspectral/analyze` | Owner-authenticated bounded GeoTIFF + optional ENVI `.hdr` upload running pure-NumPy PCA, K-Means, Isolation Forest, and NDVI/NDRE (`<= 25 MB`, research-only). | Post-Comparison |
 
 ## Example farm request
 

@@ -218,6 +218,13 @@ def main():
     data_dir = tmp_dir / "data"
     data_dir.mkdir()
     nov_dir, dec_dir, s1_dir = _write_fixtures(tmp_dir)
+    lab_tif = tmp_dir / "lab_sample.tif"
+    with rasterio.open(
+        lab_tif, "w", driver="GTiff", height=20, width=20, count=3, dtype="uint16", nodata=0
+    ) as dst:
+        dst.write(np.full((20, 20), 1200, dtype=np.uint16), 1)
+        dst.write(np.full((20, 20), 6200, dtype=np.uint16), 2)
+        dst.write(np.full((20, 20), 3000, dtype=np.uint16), 3)
     stac_server = _start_stac_mock(nov_dir, dec_dir, s1_dir)
     base_url = f"http://127.0.0.1:{stac_server.server_port}/v1"
 
@@ -278,7 +285,8 @@ def main():
                             time.sleep(0.5)
                         else:
                             raise RuntimeError("Local servers did not start.")
-                    subprocess.run(["node", "tests/phase11_map_layers.mjs"], cwd=ROOT / "frontend", check=True)
+                    test_env = {**os.environ, "LAB_TIF_PATH": str(lab_tif)}
+                    subprocess.run(["node", "tests/phase11_map_layers.mjs"], cwd=ROOT / "frontend", env=test_env, check=True)
             finally:
                 for process in reversed(processes):
                     if process.poll() is None:
