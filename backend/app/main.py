@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import threading
 from typing import Literal
 
 import psycopg
@@ -14,12 +15,21 @@ from app.database import connect
 from app.evaluations import router as evaluations_router
 from app.farms import router as farms_router
 from app.inspections import router as inspections_router
+from app.monitoring import start_monitoring_loop
+from app.weather_routes import router as weather_router
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     recover_interrupted_analyses()
-    yield
+    stop_event = threading.Event()
+    thread = start_monitoring_loop(stop_event)
+    try:
+        yield
+    finally:
+        stop_event.set()
+        if thread is not None:
+            thread.join(timeout=2)
 
 
 app = FastAPI(title="Crop Health Monitor", dependencies=[Depends(check_origin)], lifespan=lifespan)
@@ -28,6 +38,7 @@ app.include_router(farms_router)
 app.include_router(analyses_router)
 app.include_router(inspections_router)
 app.include_router(evaluations_router)
+app.include_router(weather_router)
 
 
 @app.middleware("http")

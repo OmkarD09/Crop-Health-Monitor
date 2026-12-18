@@ -61,6 +61,11 @@ If the API cannot be reached or returns an unrecognised response, the page marks
 | `GET /api/analyses/{analysis_id}/ml-eval` | Read persisted ML benchmark and adoption/deferral report. | Phase 6 |
 | `POST /api/analyses/{analysis_id}/ask` | Generate grounded EN/MR/HI explanation comparing template fallback, Nemotron and Qwen. | Phase 6 |
 | `GET /api/farms/{farm_id}/ml-readiness` | Report supervised field-label counts vs XGBoost training thresholds. | Phase 6 |
+| `GET /api/farms/{farm_id}/weather` | Return attributed Open-Meteo observations/forecasts (`cached`/`unavailable` fallback). | Phase 7 |
+| `GET /api/farms/{farm_id}/monitoring` | Return `last_successful_check`, latest check status and visible downtime gaps. | Phase 7 |
+| `POST /api/farms/{farm_id}/monitoring/check` | Run a bounded weather/satellite check and deduplicate alerts. | Phase 7 |
+| `GET /api/farms/{farm_id}/timeline` | Return deduplicated alerts, completed visits and separate measured recovery events. | Phase 7 |
+| `PATCH /api/alerts/{alert_id}/acknowledge` | Acknowledge an owned alert. | Phase 7 |
 
 ## Example farm request
 

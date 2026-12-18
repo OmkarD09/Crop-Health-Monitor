@@ -168,6 +168,71 @@ export type AssistantReport = {
   answer: string
   candidates: AssistantCandidate[]
 }
+export type WeatherDay = {
+  date: string
+  kind: 'observation' | 'forecast'
+  temp_max_c: number | null
+  temp_min_c: number | null
+  precip_mm: number | null
+  et0_mm: number | null
+}
+export type WeatherSnapshot = {
+  farm_id: string
+  status: 'available' | 'unavailable'
+  cached: boolean
+  stale: boolean
+  provider: string
+  attribution: string
+  grid_lat: number
+  grid_lon: number
+  location_precision_km: number
+  fetched_at: string
+  units: Record<string, string>
+  daily: WeatherDay[]
+  error: string | null
+}
+export type MonitoringStatus = {
+  farm_id: string
+  last_successful_check: string | null
+  latest_check: {
+    checked_at: string
+    status: 'ok' | 'degraded' | 'offline'
+    weather_ok: boolean
+    satellite_ok: boolean
+    new_alerts_count: number
+    downtime_reason: string | null
+  } | null
+  downtime_active: boolean
+  offline_gaps: { checked_at: string; status: string; reason: string }[]
+}
+export type TimelineEvent = {
+  id: string
+  raw_id: string
+  kind: 'alert' | 'visit' | 'recovery' | 'measurement'
+  event_at: string
+  title: string
+  detail: string
+  severity?: string
+  scene_id?: string | null
+  affected_area_m2?: number
+  acknowledged?: boolean
+  recovery_status?: string
+}
+export type FarmTimeline = {
+  farm_id: string
+  alerts: {
+    id: string
+    event_type: string
+    severity: string
+    title: string
+    message: string
+    scene_id: string | null
+    affected_area_m2: number
+    observed_at: string | null
+    acknowledged: boolean
+  }[]
+  events: TimelineEvent[]
+}
 export type AnalysisGrid = {
   layer_key?: string
   source?: string

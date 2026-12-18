@@ -2,7 +2,7 @@
 
 [Team guide](../README.md) · [Claim a task](STATUS.md) · [How to contribute](../CONTRIBUTING.md)
 
-**Phase 6 complete locally.** K-Means, Isolation Forest, Nemotron/Qwen + EN/MR/HI template fallback and the XGBoost supervised data gate are evaluated and documented; Phase 5 rules and the zero-GPU template fallback remain authoritative. Next is Phase 7 (weather, history and scheduled monitoring).
+**Phase 7 complete locally.** Attributed weather observations/forecasts with outage fallback, bounded monitoring checks with visible downtime, deduplicated alerts and a unified alert/visit/recovery timeline pass local acceptance checks. Next is Phase 8 (complete 5-tab farmer UX and EN/MR/HI accessibility review).
 
 ## Delivery plan
 
@@ -97,9 +97,9 @@ A single scene shows spatial differences. A claim that the crop declined require
 
 **Requires** saved observations and alert rules. Can run in parallel with Phase 6.
 
-- [ ] **W01 · Backend** — Add attributed weather observations and forecasts with dates, units, location precision and unavailable states.
-- [ ] **W02 · Backend** — Schedule bounded local checks, cache results, retry transient errors and deduplicate alerts. Expose the last successful check and any downtime.
-- [ ] **W03 · Frontend** — Display alert history, visits and subsequent observations. Make the difference between a completed visit and measured recovery clear.
+- [x] **W01 · Backend** — Add attributed weather observations and forecasts with dates, units, location precision and unavailable states.
+- [x] **W02 · Backend** — Schedule bounded local checks, cache results, retry transient errors and deduplicate alerts. Expose the last successful check and any downtime.
+- [x] **W03 · Frontend** — Display alert history, visits and subsequent observations. Make the difference between a completed visit and measured recovery clear.
 
 **Done when** two runs over the same scene create one alert, an offline period is visible and the farm map still works without weather data.
 

@@ -299,3 +299,26 @@
   .ai-grid { grid-template-columns: 1fr; }
   .ai-ask-form { grid-template-columns: 1fr; }
 }
+
+/* Phase 7 · Weather, monitoring & timeline */
+.wm-section { margin-top: 28px; }
+.wm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.wm-weather-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.wm-day-list { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; font-size: 12px; }
+.wm-day-list li { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 5px; border-bottom: 1px solid #e7ede3; }
+.wm-attrib { font-size: 11px; color: #6c7f70; }
+.wm-monitor-box { border-top: 1px solid #e3ebe0; padding-top: 12px; display: grid; gap: 6px; }
+.wm-monitor-box small { font-size: 12px; color: #5b7061; }
+.wm-alerts-box { display: grid; gap: 8px; }
+.wm-alert-row { background: #fff6e9; border: 1px solid #f0dbb8; border-radius: 9px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.wm-alert-row small { display: block; font-size: 11px; color: #756343; margin: 2px 0 4px; }
+.wm-alert-row p { font-size: 12px; color: #4d422d; }
+.wm-timeline { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 10px; max-height: 320px; overflow: auto; }
+.wm-event { border-left: 3px solid #146448; background: white; border-radius: 0 8px 8px 0; padding: 8px 12px; }
+.wm-event-alert { border-left-color: #de4f2b; }
+.wm-event-visit { border-left-color: #d99b26; }
+.wm-event-recovery { border-left-color: #2e78b8; }
+.wm-event p { font-size: 12px; color: #4c6455; margin-top: 3px; }
+@media (max-width: 960px) {
+  .wm-grid, .wm-weather-cols { grid-template-columns: 1fr; }
+}

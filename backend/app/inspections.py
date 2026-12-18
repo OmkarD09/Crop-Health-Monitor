@@ -12,6 +12,7 @@ from app.analyses import _owned_analysis
 from app.database import connect
 from app.farms import owned
 from app.models import InspectionCreate, InspectionUpdate, ZonesRequest
+from app.monitoring import generate_alerts_for_analysis
 from app.zones import CLASS_LABELS, build_zones_for_analysis
 
 router = APIRouter(tags=["Inspections"])
@@ -81,6 +82,7 @@ def compute_analysis_zones(analysis_id: UUID, data: ZonesRequest, user: User):
             baseline_analysis_id=data.baseline_analysis_id,
             exclude_sources=set(data.exclude_sources),
         )
+        generate_alerts_for_analysis(conn, analysis_id)
         updated = _owned_analysis(conn, analysis_id, user)
         return _fetch_zones_payload(conn, updated)
 
@@ -93,7 +95,7 @@ def list_inspections(farm_id: UUID, user: User):
         return conn.execute(
             """
             SELECT id, farm_id, analysis_id, zone_id, visited_at, patch_label,
-                   findings, condition_tag, follow_up, recovery_status, created_at
+                   findings, condition_tag, follow_up, recovery_status, recovery_recorded_at, created_at
             FROM inspections
             WHERE farm_id = %s
             ORDER BY visited_at DESC, created_at DESC
@@ -134,11 +136,13 @@ def create_inspection(farm_id: UUID, data: InspectionCreate, user: User):
             """
             INSERT INTO inspections (
                 farm_id, analysis_id, zone_id, farmer_id, visited_at,
-                patch_label, findings, condition_tag, follow_up, recovery_status
+                patch_label, findings, condition_tag, follow_up, recovery_status,
+                recovery_recorded_at
             )
-            VALUES (%s, %s, %s, %s, COALESCE(%s, now()), %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, COALESCE(%s, now()), %s, %s, %s, %s, %s,
+                    CASE WHEN %s <> 'pending_recheck' THEN now() ELSE NULL END)
             RETURNING id, farm_id, analysis_id, zone_id, visited_at, patch_label,
-                      findings, condition_tag, follow_up, recovery_status, created_at
+                      findings, condition_tag, follow_up, recovery_status, recovery_recorded_at, created_at
             """,
             (
                 farm_id,
@@ -150,6 +154,7 @@ def create_inspection(farm_id: UUID, data: InspectionCreate, user: User):
                 findings,
                 data.condition_tag,
                 data.follow_up.strip() if data.follow_up else None,
+                data.recovery_status,
                 data.recovery_status,
             ),
         ).fetchone()
@@ -180,10 +185,12 @@ def update_inspection(inspection_id: UUID, data: InspectionUpdate, user: User):
         return conn.execute(
             """
             UPDATE inspections
-            SET follow_up = %s, recovery_status = %s
+            SET follow_up = %s,
+                recovery_status = %s,
+                recovery_recorded_at = CASE WHEN %s <> 'pending_recheck' THEN now() ELSE NULL END
             WHERE id = %s
             RETURNING id, farm_id, analysis_id, zone_id, visited_at, patch_label,
-                      findings, condition_tag, follow_up, recovery_status, created_at
+                      findings, condition_tag, follow_up, recovery_status, recovery_recorded_at, created_at
             """,
-            (next_follow_up, next_recovery, inspection_id),
+            (next_follow_up, next_recovery, next_recovery, inspection_id),
         ).fetchone()

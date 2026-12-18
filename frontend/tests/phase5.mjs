@@ -78,6 +78,7 @@ try {
       page.waitForResponse(r => r.url().includes('/api/inspections/') && r.request().method() === 'PATCH' && r.status() === 200),
       recoverySelect.selectOption('improving'),
     ])
+    await page.waitForFunction(() => document.querySelector('.visit-recovery select')?.value === 'improving')
     assert.equal(await recoverySelect.inputValue(), 'improving')
 
     await page.screenshot({ path: 'test-results/phase5-' + width + '.png', fullPage: true })

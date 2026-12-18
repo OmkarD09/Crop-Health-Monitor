@@ -6,10 +6,10 @@
 
 | Work | State | Evidence and scope |
 |---|---|---|
-| New project | Local work | Phase 6 on `feature/phase-6-ai-evaluation`, based on Phase 5 commit `1284d71`. |
-| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) includes accounts, farms, drawing, seasons, multi-layer [satellite comparison](../frontend/src/SatelliteAnalysis.tsx), [inspection zones & visits](../frontend/src/InspectionZones.tsx) and [AI/ML evaluation](../frontend/src/AiEvaluation.tsx). Diagnostics remain at /status. |
-| Backend | Running locally | Health, local account sessions, owner-scoped farms, boundary history, seasons, Sentinel-2/Sentinel-1 analysis, priority zones, field visits, M01/M03 ML benchmarks and EN/MR/HI grounded explanations. See the [contract](API.md). |
-| Database | Phase 6 schema | [Migration 0006_ai_evaluations](../backend/migrations/versions/0006_ai_evaluations.py) adds `ai_evaluations`. |
+| New project | Local work | Phase 7 on `feature/phase-7-weather-monitoring`, based on Phase 6 commit `f9570ac`. |
+| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) includes accounts, farms, drawing, seasons, [satellite comparison](../frontend/src/SatelliteAnalysis.tsx), [inspection zones & visits](../frontend/src/InspectionZones.tsx), [AI/ML evaluation](../frontend/src/AiEvaluation.tsx) and [weather, monitoring & timeline](../frontend/src/WeatherMonitoring.tsx). Diagnostics remain at /status. |
+| Backend | Running locally | Health, sessions, farms, boundaries, seasons, Sentinel-2/Sentinel-1 analysis, priority zones, visits, M01–M03 AI evaluations, Open-Meteo weather cache, bounded monitoring checks and deduplicated alerts. See the [contract](API.md). |
+| Database | Phase 7 schema | [Migration 0007_weather_monitoring_alerts](../backend/migrations/versions/0007_weather_monitoring_alerts.py) adds `weather_snapshots`, `alerts`, `monitoring_checks` and `inspections.recovery_recorded_at`. |
 | Farmer interface | Design prototype | [Figma](https://www.figma.com/design/vUVl6E3H2qPKFDtZHDAh6b?node-id=9-3244) contains 10 mobile and 10 web screens. The 179 navigation links were checked in Figma. Voice, AI and visits are examples. |
 | Spectral comparison | Standalone experiment | [Research notes](RESEARCH.md) record the four plot counts, thresholds, sources and limits. Desktop and mobile viewport checks passed. |
 | Live monitoring | Sentinel-2 + Sentinel-1 on demand | Earth Search Sentinel-2 L2A (6 indices) and Planetary Computer Sentinel-1 RTC work on demand. Bhoonidhi LISS-IV and DLR EnMAP downloads report `blocked` without credentials (DLR archive STAC search & 30 m pixel check run live). Scheduled monitoring, zones, weather, alerts and AI remain planned. |
@@ -18,7 +18,19 @@ Follow [Setup](SETUP.md) with a private local password. The older CropMonitor ch
 
 ## Phase 1 task board
 
-**Current position** — Phase 6 (`M01`–`M03`) is complete locally. Phase 5 rules and the zero-GPU EN/MR/HI template fallback are retained; XGBoost training is explicitly deferred until held-out field labels accumulate. Next is Phase 7 (weather, history and monitoring).
+**Current position** — Phase 7 (`W01`–`W03`) is complete locally. Next is Phase 8 (unifying the 5-tab farmer UX and EN/MR/HI usability/accessibility review).
+
+## Phase 7 task board
+
+Branch is `feature/phase-7-weather-monitoring`.
+
+| Task | State | Evidence |
+|---|---|---|
+| W01 · Attributed weather observations & forecasts | Done locally | [weather.py](../backend/app/weather.py) rounds farm centroids to ~1.1 km (`2` decimal places), caches Open-Meteo daily `°C`/`mm` observations & forecasts (`~11 km` grid precision) and degrades cleanly when offline without blocking the map. |
+| W02 · Bounded monitoring, retries & alert deduplication | Done locally | [monitoring.py](../backend/app/monitoring.py) deduplicates alerts on `(farm_id, scene_id, event_type, algorithm_version)` (`UNIQUE`), supports optional bounded periodic checks (`MONITOR_INTERVAL_SECONDS`), and tracks `last_successful_check` + visible `offline_gaps`. |
+| W03 · Alert, visit & recovery timeline | Done locally | [WeatherMonitoring.tsx](../frontend/src/WeatherMonitoring.tsx) displays weather context, monitoring health, alert acknowledgement and a chronological timeline separating completed visits from measured recovery events. |
+
+32 backend pytest cases, `tsc --noEmit && vite build` and Phases 2–7 browser acceptance checks pass on 18 December 2026.
 
 ## Phase 6 task board
 

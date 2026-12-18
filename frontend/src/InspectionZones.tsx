@@ -122,10 +122,12 @@ export default function InspectionZones({
   farm,
   analyses,
   activeAnalysis,
+  onVisitsChange,
 }: {
   farm: Farm
   analyses: Analysis[]
   activeAnalysis: Analysis | null
+  onVisitsChange?: () => void
 }) {
   const [zonesData, setZonesData] = useState<ZonesPayload | null>(null)
   const [selectedZone, setSelectedZone] = useState<ZoneItem | null>(null)
@@ -227,6 +229,7 @@ export default function InspectionZones({
       setInspections(prev => [saved, ...prev])
       setFindings('')
       setFollowUp('')
+      onVisitsChange?.()
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -240,6 +243,7 @@ export default function InspectionZones({
         recovery_status: recoveryStatus,
       })
       setInspections(prev => prev.map(item => (item.id === id ? updated : item)))
+      onVisitsChange?.()
     } catch (e) {
       setError((e as Error).message)
     }

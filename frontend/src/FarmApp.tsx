@@ -6,6 +6,7 @@ import BoundaryEditor from './BoundaryEditor'
 import SatelliteAnalysis from './SatelliteAnalysis'
 import InspectionZones from './InspectionZones'
 import AiEvaluation from './AiEvaluation'
+import WeatherMonitoring from './WeatherMonitoring'
 
 function AccountForm({ onUser }: { onUser: (u: User) => void }) {
   const [register, setRegister] = useState(false)
@@ -64,10 +65,12 @@ function FarmDetail({ farm, onEdit, onBack, onRefresh }: {
   const [addSeason, setAddSeason] = useState(false)
   const [farmAnalyses, setFarmAnalyses] = useState<Analysis[]>([])
   const [activeAnalysis, setActiveAnalysis] = useState<Analysis | null>(null)
+  const [timelineRefresh, setTimelineRefresh] = useState(0)
   const handleAnalysesChange = useCallback((items: Analysis[], current: Analysis | null) => {
     setFarmAnalyses(items)
     setActiveAnalysis(current)
   }, [])
+  const handleVisitsChange = useCallback(() => setTimelineRefresh(n => n + 1), [])
   useEffect(() => {
     api<Version[]>('/farms/' + farm.id + '/boundaries').then(setVersions).catch(e => setError(e.message))
   }, [farm.id, farm.boundary_version])
@@ -120,8 +123,9 @@ function FarmDetail({ farm, onEdit, onBack, onRefresh }: {
       </aside>
     </div>
     <SatelliteAnalysis farm={farm} versions={versions} onAnalysesChange={handleAnalysesChange} />
-    <InspectionZones farm={farm} analyses={farmAnalyses} activeAnalysis={activeAnalysis} />
+    <InspectionZones farm={farm} analyses={farmAnalyses} activeAnalysis={activeAnalysis} onVisitsChange={handleVisitsChange} />
     <AiEvaluation farm={farm} activeAnalysis={activeAnalysis} />
+    <WeatherMonitoring farm={farm} activeAnalysis={activeAnalysis} refreshKey={timelineRefresh} />
   </main>
 }
 

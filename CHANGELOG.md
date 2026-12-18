@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 18 December 2026 — Phase 7 weather, monitoring and timeline history
+
+- Added attributed Open-Meteo observations and forecasts with 2-decimal centroid privacy rounding, `°C`/`mm` units, PostgreSQL caching and graceful offline fallback (`W01`).
+- Added bounded monitoring checks, optional background scheduler (`MONITOR_INTERVAL_SECONDS`), visible downtime gap logging and `UNIQUE (farm_id, dedup_key)` alert deduplication across repeated scene runs (`W02`).
+- Added unified alert, completed visit and measured recovery timeline (`recovery_recorded_at`) in [WeatherMonitoring.tsx](frontend/src/WeatherMonitoring.tsx) (`W03`).
+- Added migration `0007_weather_monitoring_alerts` and verified with 32 backend pytest cases plus Phases 2–7 Playwright browser suites.
+
 ### 18 December 2026 — Phase 6 AI, ML benchmark and grounded multilingual explanations
 
 - Added K-Means (`k=4`) and Isolation Forest benchmarks against the Phase 5 rule baseline recording runtime, peak memory, agreement, misses and false alarms (`M01`).
