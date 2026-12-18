@@ -16,6 +16,7 @@ from app.evaluations import router as evaluations_router
 from app.farms import router as farms_router
 from app.inspections import router as inspections_router
 from app.monitoring import start_monitoring_loop
+from app.validation_routes import router as validation_router
 from app.weather_routes import router as weather_router
 
 
@@ -39,6 +40,7 @@ app.include_router(analyses_router)
 app.include_router(inspections_router)
 app.include_router(evaluations_router)
 app.include_router(weather_router)
+app.include_router(validation_router)
 
 
 @app.middleware("http")

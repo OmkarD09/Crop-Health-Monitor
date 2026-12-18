@@ -12,7 +12,18 @@ export type User = {
 export type Point = [number, number]
 export type Boundary = { type: 'Polygon'; coordinates: Point[][] }
 export type Season = { id: string; crop: string; sowing_date: string; end_date: string | null }
-export type Farm = { id: string; name: string; area_m2: number; boundary_version: number; boundary: Boundary; seasons?: Season[] }
+export type Farm = {
+  id: string
+  name: string
+  area_m2: number
+  boundary_version: number
+  boundary: Boundary
+  seasons?: Season[]
+  split_role?: 'evaluation' | 'training' | 'unassigned'
+  consent_recorded?: boolean
+  consent_note?: string | null
+  consented_at?: string | null
+}
 export type Version = { version: number; area_m2: number; valid_from: string; boundary: Boundary }
 export type AnalysisState = 'queued' | 'running' | 'ready' | 'partial' | 'no_data' | 'failed'
 export type AnalysisSource = {
@@ -256,6 +267,73 @@ export type AnalysisGrid = {
   values?: (number | null)[]
   status: number[]
   status_labels: Record<string, string>
+}
+export type ValidationSample = {
+  id: string
+  farm_id: string
+  season_id: string | null
+  analysis_id: string | null
+  zone_id: string | null
+  inspection_id: string | null
+  consent_granted: boolean
+  dataset_split: 'evaluation' | 'training'
+  sample_group: 'flagged_patch' | 'typical_patch'
+  predicted_flagged: boolean
+  scene_date: string | null
+  visit_date: string
+  crop_stage: string | null
+  ground_outcome: 'confirmed_issue' | 'no_issue_normal' | 'unknown'
+  notes: string | null
+  created_at: string
+}
+export type ValidationReport = {
+  release_classification: 'research_prototype' | 'pilot_evaluated'
+  effectiveness_claims_open: boolean
+  summary: string
+  sample_sizes: {
+    total_farms: number
+    consented_farms: number
+    evaluation_designated_farms: number
+    training_designated_farms: number
+    evaluation_total_samples: number
+    evaluation_labeled_samples: number
+    evaluation_unknown_excluded: number
+    evaluation_flagged_sampled: number
+    evaluation_typical_sampled: number
+    evaluation_labeled_farms: number
+    evaluation_labeled_seasons: number
+    training_samples_isolated: number
+  }
+  thresholds: { min_eval_farms: number; min_eval_labeled: number; min_eval_seasons: number; adequate: boolean }
+  confusion_matrix: {
+    true_positives: number
+    false_alarms: number
+    missed_cases: number
+    verified_stable: number
+    unknown_excluded: number
+  }
+  rates: {
+    false_discovery_rate: number | null
+    missed_case_rate: number | null
+    sensitivity: number | null
+    specificity: number | null
+  }
+  untested_claims: string[]
+  known_limitations: string[]
+  laptop_resources: {
+    cpu_cores: number
+    process_rss_mb: number | null
+    process_peak_rss_mb: number | null
+    traced_heap_kb: number | null
+    traced_peak_kb: number | null
+    db_ping_ms: number
+    postgis_query_ms: number
+    postgis_version: string
+    raster_cache_mb: number
+    raster_cache_files: number
+    disk_free_gb: number | null
+    gpu_required: boolean
+  }
 }
 
 let csrf = ''

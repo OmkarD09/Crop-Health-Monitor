@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 18 December 2026 — Phase 9 validation infrastructure, laptop resource report and research prototype gate
+
+- Added migration `0009_field_validation` and owner-scoped endpoints (`PATCH /api/farms/{id}/validation-settings`, `GET/POST /api/farms/{id}/validation-samples`, `GET /api/validation/report`) enforcing farmer validation consent, strict `evaluation` vs `training` farm split isolation, flagged + typical patch sampling, and exclusion of `unknown` ground outcomes from accuracy/error denominators ([validation.py](backend/app/validation.py), [validation_routes.py](backend/app/validation_routes.py)) (`V01`).
+- Added live `V01` consent/sample controls in [InspectionZones.tsx](frontend/src/InspectionZones.tsx) and the `V01`/`V02` prototype report & laptop resource telemetry panel in [ProfileView.tsx](frontend/src/ProfileView.tsx).
+- Published [VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md) recording regression, access-control and outage verification across Phases 2–9, measured laptop CPU/RAM/PostGIS timings (`scripts/run_v02_benchmark.py`), known limitations and explicit **research prototype** classification with open field-effectiveness claims (`V02`).
+- Verified with 36 backend pytest cases (`test_phase9.py` + `0001`–`0009` migrations), `tsc --noEmit && vite build`, `verify_phase9.py`, and Phases 2–8 Playwright regression suites.
+
 ### 18 December 2026 — Phase 8 5-tab farmer UX, EN/MR/HI localization and accessibility
 
 - Connected the 5-tab farmer workspace (**Home**, **My Farm**, **Alerts**, **Ask AI**, **Profile**) across desktop navigation and a mobile bottom bar with live cross-tab synchronization and explicit empty/no-data states ([FarmApp.tsx](frontend/src/FarmApp.tsx), [HomeView.tsx](frontend/src/HomeView.tsx), [ProfileView.tsx](frontend/src/ProfileView.tsx)) (`U01`).

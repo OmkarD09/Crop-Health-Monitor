@@ -68,6 +68,9 @@ If the API cannot be reached or returns an unrecognised response, the page marks
 | `PATCH /api/alerts/{alert_id}/acknowledge` | Acknowledge an owned alert. | Phase 7 |
 | `PATCH /api/auth/preferences` | Update signed-in farmer `preferred_language` (`en`/`mr`/`hi`), `large_text`, `read_aloud`, and `alerts_enabled` preferences. | Phase 8 |
 | `GET /api/farms/{farm_id}/timeline?lang=` | Accepts optional `lang` (`en`/`mr`/`hi`) to render localized alert/visit/recovery summaries preserving dates, acres and uncertainty. | Phase 8 |
+| `PATCH /api/farms/{farm_id}/validation-settings` | Record/update explicit farmer consent (`consent_recorded`) and dataset split (`evaluation`/`training`/`unassigned`). | Phase 9 |
+| `GET/POST /api/farms/{farm_id}/validation-samples` | List or log consented ground validation observations (flagged or typical patches, enforcing split & consent guards). | Phase 9 |
+| `GET /api/validation/report` | Generate owner-scoped confusion matrix (`unknown` excluded), `research_prototype` classification, limits & laptop telemetry. | Phase 9 |
 
 ## Example farm request
 

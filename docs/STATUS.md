@@ -6,10 +6,10 @@
 
 | Work | State | Evidence and scope |
 |---|---|---|
-| New project | Local work | Phase 8 on `feature/phase-8-farmer-experience`, based on Phase 7 commit `e2cc6d0`. |
-| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) provides the 5-tab UX ([Home](../frontend/src/HomeView.tsx), My Farm with [satellite comparison](../frontend/src/SatelliteAnalysis.tsx) & [inspection zones](../frontend/src/InspectionZones.tsx), Alerts with [weather, monitoring & timeline](../frontend/src/WeatherMonitoring.tsx), [Ask AI](../frontend/src/AiEvaluation.tsx) and [Profile](../frontend/src/ProfileView.tsx)). Diagnostics remain at /status. |
-| Backend | Running locally | Health, sessions, persisted EN/MR/HI & accessibility preferences, farms, boundaries, seasons, Sentinel-2/Sentinel-1 analysis, priority zones, visits, M01–M03 AI evaluations, Open-Meteo weather cache, bounded monitoring checks and localized alerts/timeline. See the [contract](API.md). |
-| Database | Phase 8 schema | [Migration 0008_farmer_preferences](../backend/migrations/versions/0008_farmer_preferences.py) adds `preferred_language`, `large_text`, `read_aloud` and `alerts_enabled` on `farmers`. |
+| New project | Local work | Phase 9 on `feature/phase-9-field-validation`, based on Phase 8 commit `fb2c7ef`. |
+| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) provides the 5-tab UX ([Home](../frontend/src/HomeView.tsx), My Farm with [satellite comparison](../frontend/src/SatelliteAnalysis.tsx) & [inspection zones](../frontend/src/InspectionZones.tsx) + V01 consent/samples, Alerts with [weather, monitoring & timeline](../frontend/src/WeatherMonitoring.tsx), [Ask AI](../frontend/src/AiEvaluation.tsx) and [Profile](../frontend/src/ProfileView.tsx) + V01/V02 report). Diagnostics remain at /status. |
+| Backend | Running locally | Health, sessions, persisted EN/MR/HI & accessibility preferences, farms (consent & split designation), boundaries, seasons, Sentinel-2/Sentinel-1 analysis, priority zones, visits, M01–M03 AI evaluations, Open-Meteo weather cache, bounded monitoring checks, localized alerts/timeline and validation metrics/telemetry. See the [contract](API.md). |
+| Database | Phase 9 schema | [Migration 0009_field_validation](../backend/migrations/versions/0009_field_validation.py) adds `split_role`, `consent_recorded`, `consent_note`, `consented_at` on `farms` and `validation_samples`. |
 | Farmer interface | Design prototype | [Figma](https://www.figma.com/design/vUVl6E3H2qPKFDtZHDAh6b?node-id=9-3244) contains 10 mobile and 10 web screens. The 179 navigation links were checked in Figma. Voice, AI and visits are examples. |
 | Spectral comparison | Standalone experiment | [Research notes](RESEARCH.md) record the four plot counts, thresholds, sources and limits. Desktop and mobile viewport checks passed. |
 | Live monitoring | Sentinel-2 + Sentinel-1 on demand | Earth Search Sentinel-2 L2A (6 indices) and Planetary Computer Sentinel-1 RTC work on demand. Bhoonidhi LISS-IV and DLR EnMAP downloads report `blocked` without credentials (DLR archive STAC search & 30 m pixel check run live). Scheduled monitoring, zones, weather, alerts and AI remain planned. |
@@ -18,7 +18,18 @@ Follow [Setup](SETUP.md) with a private local password. The older CropMonitor ch
 
 ## Phase 1 task board
 
-**Current position** — Phase 8 (`U01`–`U02`) is complete locally. Next is Phase 9 (field validation, observation trials and final testing report).
+**Current position** — Phase 9 (`V01`–`V02` infrastructure, regression/outage/resource report and prototype classification) is complete locally. Next is Phase 10 (`H01`–`H02` clean packaging, sample offline fallback and demonstration).
+
+## Phase 9 task board
+
+Branch is `feature/phase-9-field-validation`.
+
+| Task | State | Evidence |
+|---|---|---|
+| V01 · Consented field sampling & train/eval separation | Done locally (`0` external trials) | [validation.py](../backend/app/validation.py), [validation_routes.py](../backend/app/validation_routes.py), [0009_field_validation](../backend/migrations/versions/0009_field_validation.py) and V01 UI enforce consent, separate `evaluation` vs `training` farms, sample flagged and typical patches, and exclude `unknown` outcomes from error rates. External pilot counts remain 0 (`research_prototype`). |
+| V02 · Regression, outages, laptop telemetry & report | Done locally | [test_phase9.py](../backend/tests/test_phase9.py), [run_v02_benchmark.py](../scripts/run_v02_benchmark.py) and [VALIDATION_REPORT.md](VALIDATION_REPORT.md) record `36` passing pytest cases, `tsc --noEmit && vite build`, Phases 2–9 browser checks (`1366×1000` / `390×844`), `116.14 MB` CLI benchmark / `~120 MB` API worker RSS (`16` CPU cores, `0` GPU required), limitations and open claims. |
+
+36 backend pytest cases (`55.87s`), `tsc --noEmit && vite build` and Phases 2–9 Playwright acceptance suites pass on 18 December 2026.
 
 ## Phase 8 task board
 

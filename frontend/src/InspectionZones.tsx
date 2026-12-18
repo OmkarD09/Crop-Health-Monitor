@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
-import { CheckCircle2, ClipboardList, Droplets, MapPin } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Droplets, FlaskConical, MapPin } from 'lucide-react'
 import {
   api,
   acres,
@@ -9,6 +9,7 @@ import {
   type Farm,
   type InspectionRecord,
   type Lang,
+  type ValidationSample,
   type ZoneClass,
   type ZoneItem,
   type ZonesPayload,
@@ -219,6 +220,16 @@ export default function InspectionZones({
   const [followUp, setFollowUp] = useState('')
   const [savingVisit, setSavingVisit] = useState(false)
 
+  const [consentRecorded, setConsentRecorded] = useState(Boolean(farm.consent_recorded))
+  const [splitRole, setSplitRole] = useState<'evaluation' | 'training' | 'unassigned'>(farm.split_role || 'evaluation')
+  const [valSamples, setValSamples] = useState<ValidationSample[]>([])
+  const [sampleGroup, setSampleGroup] = useState<'flagged_patch' | 'typical_patch'>('flagged_patch')
+  const [groundOutcome, setGroundOutcome] = useState<'confirmed_issue' | 'no_issue_normal' | 'unknown'>('confirmed_issue')
+  const [cropStage, setCropStage] = useState('')
+  const [visitDateVal, setVisitDateVal] = useState(new Date().toISOString().slice(0, 10))
+  const [savingVal, setSavingVal] = useState(false)
+  const [valMessage, setValMessage] = useState('')
+
   const compatibleBaselines = useMemo(() => {
     if (!activeAnalysis) return []
     return analyses.filter(
@@ -231,12 +242,79 @@ export default function InspectionZones({
 
   const loadInspections = useCallback(async () => {
     try {
-      const list = await api<InspectionRecord[]>(`/farms/${farm.id}/inspections`)
+      const [list, samples] = await Promise.all([
+        api<InspectionRecord[]>(`/farms/${farm.id}/inspections`),
+        api<ValidationSample[]>(`/farms/${farm.id}/validation-samples`).catch(() => [] as ValidationSample[]),
+      ])
       setInspections(list)
+      setValSamples(samples)
     } catch (e) {
       setError((e as Error).message)
     }
   }, [farm.id])
+
+  useEffect(() => {
+    setConsentRecorded(Boolean(farm.consent_recorded))
+    setSplitRole(farm.split_role || 'evaluation')
+  }, [farm.id, farm.consent_recorded, farm.split_role])
+
+  async function saveValidationSettings(nextConsent: boolean, nextSplit: 'evaluation' | 'training' | 'unassigned') {
+    const prevConsent = consentRecorded
+    const prevSplit = splitRole
+    setConsentRecorded(nextConsent)
+    setSplitRole(nextSplit)
+    setSavingVal(true)
+    setError('')
+    setValMessage('')
+    try {
+      const res = await api<{ consent_recorded: boolean; split_role: 'evaluation' | 'training' | 'unassigned' }>(
+        `/farms/${farm.id}/validation-settings`,
+        'PATCH',
+        { consent_recorded: nextConsent, split_role: nextSplit }
+      )
+      setConsentRecorded(res.consent_recorded)
+      setSplitRole(res.split_role)
+      setValMessage('Validation settings saved.')
+    } catch (e) {
+      setConsentRecorded(prevConsent)
+      setSplitRole(prevSplit)
+      setError((e as Error).message)
+    } finally {
+      setSavingVal(false)
+    }
+  }
+
+  async function saveValidationSample(event: React.FormEvent) {
+    event.preventDefault()
+    setSavingVal(true)
+    setError('')
+    setValMessage('')
+    try {
+      const sceneDate =
+        selectedZone?.evidence?.latest_date?.slice(0, 10) ||
+        activeAnalysis?.sources?.find(s => s.observed_at)?.observed_at?.slice(0, 10) ||
+        null
+      const created = await api<ValidationSample>(`/farms/${farm.id}/validation-samples`, 'POST', {
+        season_id: farm.seasons?.[0]?.id || null,
+        analysis_id: activeAnalysis?.id || null,
+        zone_id: selectedZone?.id || null,
+        consent_granted: true,
+        sample_group: sampleGroup,
+        predicted_flagged: sampleGroup === 'flagged_patch',
+        scene_date: sceneDate,
+        visit_date: visitDateVal,
+        crop_stage: cropStage || null,
+        ground_outcome: groundOutcome,
+      })
+      setValSamples(prev => [created, ...prev])
+      setCropStage('')
+      setValMessage('Consented validation sample saved.')
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setSavingVal(false)
+    }
+  }
 
   useEffect(() => {
     void loadInspections()
@@ -556,6 +634,96 @@ export default function InspectionZones({
           </ol>
         )}
       </div>
+
+      <details className="val-trial-panel">
+        <summary>
+          <FlaskConical size={16} aria-hidden="true" /> Field validation consent & trial sample (V01 · {valSamples.length})
+        </summary>
+        <div className="val-trial-body">
+          <div className="val-settings-row">
+            <label className="zone-water-toggle">
+              <input
+                type="checkbox"
+                checked={consentRecorded}
+                disabled={savingVal}
+                onChange={e => void saveValidationSettings(e.target.checked, splitRole)}
+              />
+              Farmer validation consent granted for {farm.name}
+            </label>
+            <label>
+              Dataset split
+              <select
+                value={splitRole}
+                disabled={savingVal}
+                onChange={e => {
+                  const next = e.target.value as 'evaluation' | 'training' | 'unassigned'
+                  void saveValidationSettings(consentRecorded, next)
+                }}
+              >
+                <option value="evaluation">Evaluation (held-out test farm)</option>
+                <option value="training">Training examples</option>
+                <option value="unassigned">Unassigned</option>
+              </select>
+            </label>
+          </div>
+
+          <form className="val-sample-form" onSubmit={e => void saveValidationSample(e)}>
+            <label>
+              Sampled area group
+              <select
+                value={sampleGroup}
+                onChange={e => setSampleGroup(e.target.value as 'flagged_patch' | 'typical_patch')}
+              >
+                <option value="flagged_patch">Flagged patch (predicted alert)</option>
+                <option value="typical_patch">Typical unflagged patch (control check)</option>
+              </select>
+            </label>
+            <label>
+              Ground validation outcome
+              <select
+                value={groundOutcome}
+                onChange={e => setGroundOutcome(e.target.value as 'confirmed_issue' | 'no_issue_normal' | 'unknown')}
+              >
+                <option value="confirmed_issue">Confirmed issue on ground</option>
+                <option value="no_issue_normal">No issue / normal field variation (false alarm check)</option>
+                <option value="unknown">Unknown outcome (excluded from error rates)</option>
+              </select>
+            </label>
+            <label>
+              Visit date
+              <input type="date" value={visitDateVal} onChange={e => setVisitDateVal(e.target.value)} required />
+            </label>
+            <label>
+              Crop stage <small>Optional</small>
+              <input
+                value={cropStage}
+                onChange={e => setCropStage(e.target.value)}
+                placeholder="Vegetative / flowering / boll formation"
+                maxLength={80}
+              />
+            </label>
+            <button type="submit" className="secondary" disabled={savingVal || !consentRecorded}>
+              {savingVal ? 'Saving…' : 'Record validation sample'}
+            </button>
+          </form>
+          {!consentRecorded && (
+            <p className="hint">Enable validation consent above before recording field trial outcomes.</p>
+          )}
+          {valMessage && <p className="hint" role="status">{valMessage}</p>}
+          {!!valSamples.length && (
+            <ol className="visit-list">
+              {valSamples.map(s => (
+                <li key={s.id} className="visit-card">
+                  <div className="visit-head">
+                    <strong>{s.sample_group === 'flagged_patch' ? 'Flagged patch' : 'Typical patch'} · {s.ground_outcome}</strong>
+                    <small>{s.visit_date} · split: {s.dataset_split}{s.crop_stage ? ` · ${s.crop_stage}` : ''}</small>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </details>
     </section>
   )
 }

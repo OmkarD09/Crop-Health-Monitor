@@ -89,6 +89,7 @@ def owned(conn, farm_id, user, lock=False):
 
 FARM_SELECT = """
     SELECT f.id, f.name, f.active_boundary_version AS boundary_version,
+           f.split_role, f.consent_recorded, f.consent_note, f.consented_at,
            b.area_m2, ST_AsGeoJSON(b.polygon,15)::json AS boundary
     FROM farms f JOIN boundaries b
       ON b.farm_id=f.id AND b.version=f.active_boundary_version

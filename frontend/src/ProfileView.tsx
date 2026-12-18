@@ -1,5 +1,6 @@
-import { ArrowUpRight, Bell, Globe, LogOut, ShieldAlert, Type, Volume2 } from 'lucide-react'
-import type { Lang, User } from './api'
+import { useEffect, useState } from 'react'
+import { ArrowUpRight, Bell, FlaskConical, Globe, LogOut, ShieldAlert, Type, Volume2 } from 'lucide-react'
+import { api, type Lang, type User, type ValidationReport } from './api'
 import { LANG_LABELS, UI_COPY } from './i18n'
 
 export default function ProfileView({
@@ -28,6 +29,15 @@ export default function ProfileView({
 }) {
   const p = UI_COPY[lang].profileTab
   const copy = UI_COPY[lang]
+  const [report, setReport] = useState<ValidationReport | null>(null)
+
+  useEffect(() => {
+    api<ValidationReport>('/validation/report')
+      .then(setReport)
+      .catch(() => {
+        /* Report stays optional if endpoint unavailable during upgrade. */
+      })
+  }, [farmsCount])
 
   return (
     <div className="profile-view">
@@ -154,6 +164,66 @@ export default function ProfileView({
           </div>
         </aside>
       </div>
+
+      {report && (
+        <section className="panel val-report-card" aria-labelledby="val-report-heading">
+          <div className="panel-title">
+            <h2 id="val-report-heading">
+              <FlaskConical size={18} aria-hidden="true" /> Field validation & prototype report (V01 / V02)
+            </h2>
+            <span className={`sat-status-pill sat-status-${report.effectiveness_claims_open ? 'partial' : 'ready'}`}>
+              {report.release_classification === 'research_prototype'
+                ? '! Research prototype · claims open'
+                : '✓ Pilot evaluated'}
+            </span>
+          </div>
+          <p className="hint">{report.summary}</p>
+
+          <div className="val-metrics-grid">
+            <div className="home-fact-box">
+              <span className="eyebrow">HELD-OUT EVALUATION SAMPLES</span>
+              <strong>{report.sample_sizes.evaluation_labeled_samples} labeled</strong>
+              <small>
+                TP {report.confusion_matrix.true_positives} · False alarms {report.confusion_matrix.false_alarms} ·
+                Missed {report.confusion_matrix.missed_cases} · Stable {report.confusion_matrix.verified_stable}
+              </small>
+            </div>
+            <div className="home-fact-box">
+              <span className="eyebrow">EXCLUDED & ISOLATED SPLITS</span>
+              <strong>{report.sample_sizes.evaluation_unknown_excluded} unknown excluded</strong>
+              <small>
+                Training samples isolated: {report.sample_sizes.training_samples_isolated} · Flagged:{' '}
+                {report.sample_sizes.evaluation_flagged_sampled} / Typical:{' '}
+                {report.sample_sizes.evaluation_typical_sampled}
+              </small>
+            </div>
+            <div className="home-fact-box">
+              <span className="eyebrow">LAPTOP RESOURCES (CPU / RAM)</span>
+              <strong>
+                {report.laptop_resources.process_rss_mb !== null
+                  ? `${report.laptop_resources.process_rss_mb} MB RSS`
+                  : 'CPU-only worker'}
+              </strong>
+              <small>
+                {report.laptop_resources.cpu_cores} cores · PostGIS {report.laptop_resources.postgis_query_ms} ms ·{' '}
+                {report.laptop_resources.gpu_required ? 'GPU used' : 'GPU not required'}
+              </small>
+            </div>
+          </div>
+
+          <details className="val-limits-details">
+            <summary>Untested claims & known limitations</summary>
+            <ul>
+              {report.untested_claims.map(c => (
+                <li key={c}>Untested: {c}</li>
+              ))}
+              {report.known_limitations.map(l => (
+                <li key={l}>Limit: {l}</li>
+              ))}
+            </ul>
+          </details>
+        </section>
+      )}
     </div>
   )
 }

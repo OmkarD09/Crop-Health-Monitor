@@ -631,3 +631,20 @@
   .farm-app.large-text h1 { font-size: 31px; }
   .farm-app.large-text .farmer-tab-btn { font-size: 11px; }
 }
+
+/* Phase 9 · Field validation consent, metrics & laptop resource panel */
+.val-report-card { margin-top: 4px; display: grid; gap: 14px; }
+.val-metrics-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.val-limits-details { border-top: 1px solid #e3ebe0; padding-top: 12px; }
+.val-limits-details summary { font-weight: 600; font-size: 14px; color: #193e30; cursor: pointer; }
+.val-limits-details ul { margin: 10px 0 0 18px; display: grid; gap: 6px; font-size: 12px; color: #546657; }
+.val-trial-panel { margin-top: 20px; border-top: 1px solid #e6ece1; padding-top: 14px; }
+.val-trial-panel summary { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; color: #1b4333; cursor: pointer; min-height: 44px; }
+.val-trial-body { margin-top: 14px; display: grid; gap: 14px; }
+.val-settings-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px; background: #f8faf6; border: 1px solid #dfe8da; border-radius: 10px; padding: 12px 14px; }
+.val-settings-row label { margin: 0; }
+.val-sample-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+.val-sample-form label { margin: 0; }
+@media (max-width: 960px) {
+  .val-metrics-grid { grid-template-columns: 1fr; }
+}

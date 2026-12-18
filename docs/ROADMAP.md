@@ -2,7 +2,7 @@
 
 [Team guide](../README.md) · [Claim a task](STATUS.md) · [How to contribute](../CONTRIBUTING.md)
 
-**Phase 8 complete locally.** Connected the 5-tab farmer UX (`Home`, `My Farm`, `Alerts`, `Ask AI`, `Profile`) across desktop and mobile with persisted English/Marathi/Hindi preferences, colour-independent symbols, keyboard tab navigation, `>= 44px` touch targets, stale-observation warnings, and read-aloud/voice fallback. Next is Phase 9 (field validation and testing report).
+**Phase 9 engineering & validation report complete locally.** Field consent/split validation (`V01`), full Phases 2–9 regression/access/outage/laptop resource testing (`V02`), and [VALIDATION_REPORT.md](VALIDATION_REPORT.md) are ready (`research_prototype` until external farmer field trials accumulate). Next is Phase 10 (packaging and demonstration).
 
 ## Delivery plan
 
@@ -116,10 +116,10 @@ A single scene shows spatial differences. A claim that the crop declined require
 
 **Requires** an integrated pilot. Begin consent and observation planning in Phase 2 so field labels can accumulate.
 
-- [ ] **V01 · Field review** — With permission, inspect flagged and typical patches. Record image and visit dates, observations and unknown outcomes. Separate test farms from training examples.
-- [ ] **V02 · Testing** — Run the [regression cases](TESTING.md), access-control checks, outage scenarios and laptop resource measurements. Retest fixes and document limitations.
+- [x] **V01 · Field review** — With permission, inspect flagged and typical patches. Record image and visit dates, observations and unknown outcomes. Separate test farms from training examples. *(Consent gate, `evaluation`/`training` split isolation, flagged/typical sampling and `unknown`-excluded metrics implemented and verified with synthetic tests; real external farmer trial count is 0.)*
+- [x] **V02 · Testing** — Run the [regression cases](TESTING.md), access-control checks, outage scenarios and laptop resource measurements. Retest fixes and document limitations. *(All 36 backend tests, `tsc --noEmit && vite build`, desktop/mobile Playwright checks Phases 2–9, and CPU/RAM telemetry completed; see [VALIDATION_REPORT.md](VALIDATION_REPORT.md).)*
 
-**Done when** the validation report lists sample sizes, errors and untested claims. Without adequate observations, describe the release as a research prototype and keep effectiveness claims open.
+**Done when** the validation report lists sample sizes, errors and untested claims. Without adequate observations, describe the release as a research prototype and keep effectiveness claims open. *(Published in [VALIDATION_REPORT.md](VALIDATION_REPORT.md): classified as a **research prototype** with effectiveness claims explicitly open.)*
 
 ## Phase 10 — Package and demonstrate
 
