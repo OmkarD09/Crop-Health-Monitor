@@ -28,6 +28,62 @@ EVENT_TITLES = {
     "radar_change": "Radar backscatter shift noted",
 }
 
+EVENT_TITLES_I18N = {
+    "en": EVENT_TITLES,
+    "mr": {
+        "check_first": "प्राधान्य शेत तपासणी सुचवली आहे",
+        "moderate_decline": "हिरवेपणात मध्यम घट आढळली",
+        "watch": "लक्ष ठेवण्याचा भाग नोंदवला आहे",
+        "radar_change": "रडार संकेत बदल नोंदवला आहे",
+    },
+    "hi": {
+        "check_first": "प्राथमिकता खेत जांच सुझाई गई है",
+        "moderate_decline": "हरियाली में मध्यम कमी दर्ज हुई",
+        "watch": "निगरानी क्षेत्र चिह्नित किया गया",
+        "radar_change": "रडार संकेत में बदलाव दिखा",
+    },
+}
+
+RECOVERY_STATUS_I18N = {
+    "mr": {
+        "pending_recheck": "पुढील प्रतिमेची प्रतीक्षा",
+        "improving": "सुधारणा दिसत आहे",
+        "stable": "स्थिर स्थिती",
+        "worsening": "घसरण वाढली आहे",
+        "inconclusive": "अनिश्चित निष्कर्ष",
+    },
+    "hi": {
+        "pending_recheck": "अगली छवि की प्रतीक्षा",
+        "improving": "सुधार दिख रहा है",
+        "stable": "स्थिर स्थिति",
+        "worsening": "गिरावट बढ़ी है",
+        "inconclusive": "अनिर्णित स्थिति",
+    },
+}
+
+
+def _localize_alert(alert: dict[str, Any], lang: str) -> tuple[str, str]:
+    """Render alert title & plain-language guidance preserving date, area and uncertainty."""
+    if lang not in {"mr", "hi"}:
+        return alert["title"], alert["message"]
+
+    ev_type = alert.get("event_type", "check_first")
+    title = EVENT_TITLES_I18N[lang].get(ev_type, alert["title"])
+    acres_val = float(alert.get("affected_area_m2") or 0.0) / 4046.8564224
+    obs = alert.get("observed_at")
+    obs_str = obs.strftime("%Y-%m-%d") if obs else "latest"
+    if lang == "mr":
+        msg = (
+            f"{obs_str} रोजी {acres_val:.2f} एकर भागात बदल नोंदवला आहे. "
+            "ही रोग किंवा कमतरतेची खात्रीशीर तपासणी नाही — प्रत्यक्ष शेतात जाऊन पाने, मातीची ओलावा आणि पाणीपुरवठा तपासा."
+        )
+    else:
+        msg = (
+            f"{obs_str} को {acres_val:.2f} एकड़ हिस्से में बदलाव दर्ज हुआ है। "
+            "यह किसी रोग या कमी की पक्की पुष्टि नहीं है — खेत में जाकर पत्तियाँ, मिट्टी की नमी और पानी की प्रत्यक्ष जांच करें।"
+        )
+    return title, msg
+
 
 def generate_alerts_for_analysis(conn, analysis_id: UUID) -> list[dict[str, Any]]:
     """Create or deduplicate alerts for an analysis using (farm_id, scene_id, event_type, version)."""
@@ -263,7 +319,7 @@ def run_monitoring_check(
     }
 
 
-def build_farm_timeline(conn, farm_id: UUID) -> dict[str, Any]:
+def build_farm_timeline(conn, farm_id: UUID, lang: str = "en") -> dict[str, Any]:
     """Return alerts, farmer visits and subsequent measurements/recovery as separate timeline events."""
     alerts = conn.execute(
         """
@@ -307,8 +363,11 @@ def build_farm_timeline(conn, farm_id: UUID) -> dict[str, Any]:
         (farm_id,),
     ).fetchall()
 
+    localized_alerts: list[dict[str, Any]] = []
     events: list[dict[str, Any]] = []
     for al in alerts:
+        title, message = _localize_alert(al, lang)
+        localized_alerts.append({**al, "title": title, "message": message})
         ev_at = al["observed_at"] or al["created_at"]
         events.append(
             {
@@ -317,8 +376,8 @@ def build_farm_timeline(conn, farm_id: UUID) -> dict[str, Any]:
                 "kind": "alert",
                 "event_at": ev_at.isoformat(),
                 "severity": al["severity"],
-                "title": al["title"],
-                "detail": al["message"],
+                "title": title,
+                "detail": message,
                 "scene_id": al["scene_id"],
                 "affected_area_m2": round(float(al["affected_area_m2"]), 2),
                 "acknowledged": al["acknowledged"],
@@ -326,13 +385,21 @@ def build_farm_timeline(conn, farm_id: UUID) -> dict[str, Any]:
         )
 
     for v in visits:
+        patch_name = v["patch_label"] or ("संपूर्ण शेत" if lang == "mr" else "पूरा खेत" if lang == "hi" else "Whole field")
+        visit_title = (
+            f"शेत पाहणी पूर्ण · {patch_name}"
+            if lang == "mr"
+            else f"खेत निरीक्षण पूर्ण · {patch_name}"
+            if lang == "hi"
+            else f"Completed field visit · {patch_name}"
+        )
         events.append(
             {
                 "id": f"visit-{v['id']}",
                 "raw_id": str(v["id"]),
                 "kind": "visit",
                 "event_at": v["visited_at"].isoformat(),
-                "title": f"Completed field visit · {v['patch_label'] or 'Whole field'}",
+                "title": visit_title,
                 "detail": v["findings"],
                 "condition_tag": v["condition_tag"],
                 "follow_up": v["follow_up"],
@@ -340,17 +407,29 @@ def build_farm_timeline(conn, farm_id: UUID) -> dict[str, Any]:
             }
         )
         if v.get("recovery_recorded_at") and v["recovery_status"] != "pending_recheck":
+            visit_day = v["visited_at"].strftime("%Y-%m-%d")
+            if lang in {"mr", "hi"}:
+                st_label = RECOVERY_STATUS_I18N[lang].get(v["recovery_status"], v["recovery_status"])
+                rec_title = f"पुढील मोजमाप स्थिती: {st_label}" if lang == "mr" else f"अगली माप स्थिति: {st_label}"
+                rec_detail = (
+                    f"{patch_name} साठी नोंदवलेली पुढील स्थिती ({visit_day} च्या मूळ पाहणीपासून स्वतंत्र)."
+                    if lang == "mr"
+                    else f"{patch_name} के लिए अनुवर्ती स्थिति दर्ज ({visit_day} की मूल जांच से अलग)।"
+                )
+            else:
+                rec_title = f"Measured recovery status: {v['recovery_status']}"
+                rec_detail = (
+                    f"Follow-up status recorded for {v['patch_label'] or 'field visit'} "
+                    f"(separate from original visit on {visit_day})."
+                )
             events.append(
                 {
                     "id": f"recovery-{v['id']}",
                     "raw_id": str(v["id"]),
                     "kind": "recovery",
                     "event_at": v["recovery_recorded_at"].isoformat(),
-                    "title": f"Measured recovery status: {v['recovery_status']}",
-                    "detail": (
-                        f"Follow-up status recorded for {v['patch_label'] or 'field visit'} "
-                        f"(separate from original visit on {v['visited_at'].strftime('%Y-%m-%d')})."
-                    ),
+                    "title": rec_title,
+                    "detail": rec_detail,
                     "recovery_status": v["recovery_status"],
                 }
             )
@@ -358,15 +437,25 @@ def build_farm_timeline(conn, farm_id: UUID) -> dict[str, Any]:
     for obs in observations:
         if not obs.get("observed_at"):
             continue
-        ndvi_txt = f"median NDVI {obs['ndvi_median']:.2f}" if obs.get("ndvi_median") is not None else "radar measurement"
+        cov_pct = round(float(obs["coverage_fraction"]) * 100)
+        if lang == "mr":
+            obs_title = f"उपग्रह मोजमाप ({cov_pct}% स्वच्छ)"
+            obs_detail = f"सीमा आवृत्ती v{obs['boundary_version']} वर नोंदवलेले मोजमाप."
+        elif lang == "hi":
+            obs_title = f"उपग्रह माप ({cov_pct}% साफ दृश्य)"
+            obs_detail = f"सीमा संस्करण v{obs['boundary_version']} पर दर्ज माप।"
+        else:
+            ndvi_txt = f"median NDVI {obs['ndvi_median']:.2f}" if obs.get("ndvi_median") is not None else "radar measurement"
+            obs_title = f"Satellite measurement ({cov_pct}% clear)"
+            obs_detail = f"Recorded {ndvi_txt} on boundary v{obs['boundary_version']}."
         events.append(
             {
                 "id": f"obs-{obs['analysis_id']}",
                 "raw_id": str(obs["analysis_id"]),
                 "kind": "measurement",
                 "event_at": obs["observed_at"].isoformat(),
-                "title": f"Satellite measurement ({round(float(obs['coverage_fraction']) * 100)}% clear)",
-                "detail": f"Recorded {ndvi_txt} on boundary v{obs['boundary_version']}.",
+                "title": obs_title,
+                "detail": obs_detail,
                 "scene_id": obs["scene_id"],
             }
         )
@@ -374,7 +463,7 @@ def build_farm_timeline(conn, farm_id: UUID) -> dict[str, Any]:
     events.sort(key=lambda e: e["event_at"], reverse=True)
     return {
         "farm_id": str(farm_id),
-        "alerts": alerts,
+        "alerts": localized_alerts,
         "events": events,
     }
 

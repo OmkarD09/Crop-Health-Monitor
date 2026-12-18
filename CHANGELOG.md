@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 18 December 2026 — Phase 8 5-tab farmer UX, EN/MR/HI localization and accessibility
+
+- Connected the 5-tab farmer workspace (**Home**, **My Farm**, **Alerts**, **Ask AI**, **Profile**) across desktop navigation and a mobile bottom bar with live cross-tab synchronization and explicit empty/no-data states ([FarmApp.tsx](frontend/src/FarmApp.tsx), [HomeView.tsx](frontend/src/HomeView.tsx), [ProfileView.tsx](frontend/src/ProfileView.tsx)) (`U01`).
+- Added migration `0008_farmer_preferences` and `PATCH /api/auth/preferences` persisting `preferred_language` (`en`/`mr`/`hi`), `large_text`, `read_aloud` and `alerts_enabled` across sessions and logins ([accounts.py](backend/app/accounts.py)).
+- Added full EN/MR/HI localization ([i18n.ts](frontend/src/i18n.ts)), localized `?lang=` timeline/alert rendering ([monitoring.py](backend/app/monitoring.py)), plain-language template summaries without raw index jargon ([assistant.py](backend/app/assistant.py)), colour-independent zone/status symbols, WAI-ARIA tablist keyboard navigation, `>= 44px` touch targets, dated stale-image notices (`> 14` days), and Web Speech read-aloud / voice input with permanent readable transcript fallback ([speech.ts](frontend/src/speech.ts)) (`U02`).
+- Verified with 34 backend pytest cases (`test_phase8.py` + `test_migrations.py` `0001`–`0008`), `tsc --noEmit && vite build`, `verify_phase8.py`, and Phases 2–7 Playwright regression suites.
+
 ### 18 December 2026 — Phase 7 weather, monitoring and timeline history
 
 - Added attributed Open-Meteo observations and forecasts with 2-decimal centroid privacy rounding, `°C`/`mm` units, PostgreSQL caching and graceful offline fallback (`W01`).

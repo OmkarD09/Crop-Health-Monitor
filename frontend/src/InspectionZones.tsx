@@ -8,10 +8,12 @@ import {
   type Analysis,
   type Farm,
   type InspectionRecord,
+  type Lang,
   type ZoneClass,
   type ZoneItem,
   type ZonesPayload,
 } from './api'
+import { ZONE_CLASS_NAMES, ZONE_SYMBOLS } from './i18n'
 
 const ZONE_COLORS: Record<ZoneClass, string> = {
   check_first: '#de4f2b',
@@ -118,17 +120,92 @@ function ZoneMap({
   return <div className="map-canvas zone-map-canvas" ref={hostRef} aria-label="Priority inspection zones map" />
 }
 
+const ZONE_UI_COPY: Record<
+  Lang,
+  {
+    eyebrow: string
+    heading: string
+    subtitle: string
+    waterOverlay: string
+    priorityPatchesLabel: string
+    walkChecklistHeading: string
+    walkSubtitle: string
+    observeLabel: string
+    categoryLabel: string
+    followUpLabel: string
+    saveVisit: string
+    savingVisit: string
+    recordedVisits: string
+    recoveryLabel: string
+  }
+> = {
+  en: {
+    eyebrow: 'PHASE 5 · FIELD WALK PRIORITIES & VISITS',
+    heading: 'Where to walk first',
+    subtitle: 'Non-overlapping inspection zones from comparable observations, plus your field visit log.',
+    waterOverlay: 'Show possible surface water overlay',
+    priorityPatchesLabel: 'Priority patches',
+    walkChecklistHeading: 'Record field visit',
+    walkSubtitle: 'Save what you saw on the ground. Recovery is tracked separately after a later image.',
+    observeLabel: 'What did you observe?',
+    categoryLabel: 'Field note category',
+    followUpLabel: 'Follow-up plan',
+    saveVisit: 'Save visit findings',
+    savingVisit: 'Saving visit…',
+    recordedVisits: 'Recorded field visits',
+    recoveryLabel: 'Subsequent measurement status',
+  },
+  mr: {
+    eyebrow: 'शेत पाहणी प्राधान्य आणि नोंदी',
+    heading: 'प्रथम कोठे चालत जावे',
+    subtitle: 'मागील आणि नवीन स्वच्छ प्रतिमांमधील बदललेले भाग आणि तुमची प्रत्यक्ष पाहणी नोंद.',
+    waterOverlay: 'संभाव्य पृष्ठभाग पाणी आवरण दाखवा',
+    priorityPatchesLabel: 'प्राधान्य भाग',
+    walkChecklistHeading: 'शेतातील पाहणी नोंदवा',
+    walkSubtitle: 'शेतात जे दिसले ते नोंदवा. पुढील सुधारणा नंतरच्या प्रतिमेवर वेगळी नोंदवली जाते.',
+    observeLabel: 'तुम्हाला शेतात काय दिसले?',
+    categoryLabel: 'पाहणी प्रकार',
+    followUpLabel: 'पुढील नियोजन',
+    saveVisit: 'पाहणी नोंद जतन करा',
+    savingVisit: 'जतन होत आहे…',
+    recordedVisits: 'नोंदवलेल्या शेत पाहण्या',
+    recoveryLabel: 'पुढील मोजमाप स्थिती',
+  },
+  hi: {
+    eyebrow: 'खेत भ्रमण प्राथमिकता और निरीक्षण लॉग',
+    heading: 'पहले कहाँ चलकर देखें',
+    subtitle: 'पिछली और नई साफ छवियों की तुलना से निकले हिस्से और आपका प्रत्यक्ष खेत दौरा लॉग।',
+    waterOverlay: 'संभावित सतही पानी परत दिखाएं',
+    priorityPatchesLabel: 'प्राथमिकता हिस्से',
+    walkChecklistHeading: 'खेत दौरा दर्ज करें',
+    walkSubtitle: 'खेत में जो देखा वह दर्ज करें। अगली छवि के बाद सुधार की स्थिति अलग से दर्ज होती है।',
+    observeLabel: 'आपने खेत में क्या देखा?',
+    categoryLabel: 'निरीक्षण श्रेणी',
+    followUpLabel: 'अगली योजना',
+    saveVisit: 'निरीक्षण निष्कर्ष सहेजें',
+    savingVisit: 'सहेजा जा रहा है…',
+    recordedVisits: 'दर्ज किए गए खेत दौरे',
+    recoveryLabel: 'अगली माप स्थिति',
+  },
+}
+
 export default function InspectionZones({
   farm,
   analyses,
   activeAnalysis,
+  lang = 'en',
   onVisitsChange,
+  onZonesChange,
 }: {
   farm: Farm
   analyses: Analysis[]
   activeAnalysis: Analysis | null
+  lang?: Lang
   onVisitsChange?: () => void
+  onZonesChange?: (z: ZonesPayload | null) => void
 }) {
+  const zCopy = ZONE_UI_COPY[lang]
+  const zNames = ZONE_CLASS_NAMES[lang]
   const [zonesData, setZonesData] = useState<ZonesPayload | null>(null)
   const [selectedZone, setSelectedZone] = useState<ZoneItem | null>(null)
   const [showWater, setShowWater] = useState(true)
@@ -169,6 +246,7 @@ export default function InspectionZones({
     if (!activeAnalysis || (activeAnalysis.state !== 'ready' && activeAnalysis.state !== 'partial')) {
       setZonesData(null)
       setSelectedZone(null)
+      onZonesChange?.(null)
       return
     }
     let cancelled = false
@@ -176,6 +254,7 @@ export default function InspectionZones({
       .then(payload => {
         if (cancelled) return
         setZonesData(payload)
+        onZonesChange?.(payload)
         setBaselineId(payload.baseline_analysis_id || '')
         const firstActionable =
           payload.zones.find(z => !z.is_overlay && z.zone_class !== 'stable') || payload.zones[0] || null
@@ -187,7 +266,7 @@ export default function InspectionZones({
     return () => {
       cancelled = true
     }
-  }, [activeAnalysis?.id, activeAnalysis?.state])
+  }, [activeAnalysis?.id, activeAnalysis?.state, onZonesChange])
 
   async function recomputeZones(nextBaselineId?: string, excludeSources: string[] = []) {
     if (!activeAnalysis) return
@@ -199,6 +278,7 @@ export default function InspectionZones({
         exclude_sources: excludeSources,
       })
       setZonesData(payload)
+      onZonesChange?.(payload)
       setSelectedZone(
         payload.zones.find(z => !z.is_overlay && z.zone_class !== 'stable') || payload.zones[0] || null
       )
@@ -257,11 +337,9 @@ export default function InspectionZones({
     <section className="panel zone-section" aria-labelledby="zones-heading">
       <div className="sat-header">
         <div>
-          <p className="eyebrow">PHASE 5 · FIELD WALK PRIORITIES & VISITS</p>
-          <h2 id="zones-heading">Where to walk first</h2>
-          <p className="sat-subtitle">
-            Non-overlapping inspection zones from comparable observations, plus your field visit log.
-          </p>
+          <p className="eyebrow">{zCopy.eyebrow}</p>
+          <h2 id="zones-heading">{zCopy.heading}</h2>
+          <p className="sat-subtitle">{zCopy.subtitle}</p>
         </div>
 
         {activeAnalysis && (activeAnalysis.state === 'ready' || activeAnalysis.state === 'partial') && (
@@ -302,13 +380,13 @@ export default function InspectionZones({
           <div>
             <div className="zone-toolbar">
               <div className="sat-legend" aria-label="Priority zone legend">
-                <span><i style={{ background: ZONE_COLORS.check_first }} /> Check first</span>
-                <span><i style={{ background: ZONE_COLORS.moderate_decline }} /> Moderate decline</span>
-                <span><i style={{ background: ZONE_COLORS.watch }} /> Watch</span>
-                <span><i style={{ background: ZONE_COLORS.stable }} /> Stable</span>
-                <span><i style={{ background: ZONE_COLORS.insufficient_data }} /> Insufficient data</span>
+                <span><i className="sym-swatch" style={{ background: ZONE_COLORS.check_first }} aria-hidden="true">{ZONE_SYMBOLS.check_first}</i> {zNames.check_first}</span>
+                <span><i className="sym-swatch" style={{ background: ZONE_COLORS.moderate_decline }} aria-hidden="true">{ZONE_SYMBOLS.moderate_decline}</i> {zNames.moderate_decline}</span>
+                <span><i className="sym-swatch" style={{ background: ZONE_COLORS.watch }} aria-hidden="true">{ZONE_SYMBOLS.watch}</i> {zNames.watch}</span>
+                <span><i className="sym-swatch" style={{ background: ZONE_COLORS.stable }} aria-hidden="true">{ZONE_SYMBOLS.stable}</i> {zNames.stable}</span>
+                <span><i className="sym-swatch" style={{ background: ZONE_COLORS.insufficient_data }} aria-hidden="true">{ZONE_SYMBOLS.insufficient_data}</i> {zNames.insufficient_data}</span>
                 {!!waterZones.length && (
-                  <span><i style={{ background: ZONE_COLORS.possible_water }} /> Possible water (overlay)</span>
+                  <span><i className="sym-swatch" style={{ background: ZONE_COLORS.possible_water }} aria-hidden="true">{ZONE_SYMBOLS.possible_water}</i> {zNames.possible_water}</span>
                 )}
               </div>
               {!!waterZones.length && (
@@ -318,7 +396,7 @@ export default function InspectionZones({
                     checked={showWater}
                     onChange={e => setShowWater(e.target.checked)}
                   />
-                  <Droplets size={15} /> Show possible surface water overlay
+                  <Droplets size={15} /> {zCopy.waterOverlay}
                 </label>
               )}
             </div>
@@ -351,7 +429,7 @@ export default function InspectionZones({
               </div>
             )}
 
-            <div className="zone-patch-list" role="list" aria-label="Priority patches">
+            <div className="zone-patch-list" role="list" aria-label={zCopy.priorityPatchesLabel}>
               {priorityZones.map(z => (
                 <button
                   key={z.id}
@@ -359,10 +437,12 @@ export default function InspectionZones({
                   className={`zone-patch-btn ${selectedZone?.id === z.id ? 'selected' : ''}`}
                   onClick={() => setSelectedZone(z)}
                 >
-                  <span className="zone-dot" style={{ background: ZONE_COLORS[z.zone_class] }} />
+                  <span className="zone-dot" style={{ background: ZONE_COLORS[z.zone_class] }} aria-hidden="true">
+                    {ZONE_SYMBOLS[z.zone_class]}
+                  </span>
                   <div>
                     <strong>
-                      {z.label}
+                      {lang === 'en' ? z.label : zNames[z.zone_class]}
                       {z.evidence.patch_number ? ` #${z.evidence.patch_number}` : ''}
                     </strong>
                     <small>
@@ -404,12 +484,10 @@ export default function InspectionZones({
             )}
 
             <form className="visit-form" onSubmit={e => void saveInspection(e)}>
-              <h3><ClipboardList size={17} /> Record field visit</h3>
-              <p className="hint">
-                Save what you saw on the ground. Recovery is tracked separately after a later image.
-              </p>
+              <h3><ClipboardList size={17} /> {zCopy.walkChecklistHeading}</h3>
+              <p className="hint">{zCopy.walkSubtitle}</p>
               <label>
-                What did you observe?
+                {zCopy.observeLabel}
                 <textarea
                   rows={3}
                   value={findings}
@@ -420,7 +498,7 @@ export default function InspectionZones({
                 />
               </label>
               <label>
-                Field note category
+                {zCopy.categoryLabel}
                 <select value={conditionTag} onChange={e => setConditionTag(e.target.value)}>
                   {Object.entries(CONDITION_LABELS).map(([k, label]) => (
                     <option key={k} value={k}>
@@ -430,7 +508,7 @@ export default function InspectionZones({
                 </select>
               </label>
               <label>
-                Follow-up plan <small>Optional</small>
+                {zCopy.followUpLabel} <small>Optional</small>
                 <input
                   value={followUp}
                   onChange={e => setFollowUp(e.target.value)}
@@ -439,7 +517,7 @@ export default function InspectionZones({
                 />
               </label>
               <button type="submit" className="wide" disabled={savingVisit}>
-                {savingVisit ? 'Saving visit…' : 'Save visit findings'}
+                {savingVisit ? zCopy.savingVisit : zCopy.saveVisit}
               </button>
             </form>
           </aside>
@@ -447,7 +525,7 @@ export default function InspectionZones({
       )}
 
       <div className="visit-history">
-        <h3><CheckCircle2 size={17} /> Recorded field visits ({inspections.length})</h3>
+        <h3><CheckCircle2 size={17} /> {zCopy.recordedVisits} ({inspections.length})</h3>
         {!inspections.length ? (
           <p className="hint">No visits logged yet for {farm.name}.</p>
         ) : (
@@ -461,7 +539,7 @@ export default function InspectionZones({
                 <p>{item.findings}</p>
                 {item.follow_up && <small>Follow-up: {item.follow_up}</small>}
                 <label className="visit-recovery">
-                  Subsequent measurement status
+                  {zCopy.recoveryLabel}
                   <select
                     value={item.recovery_status}
                     onChange={e => void updateRecovery(item.id, e.target.value)}

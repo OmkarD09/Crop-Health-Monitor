@@ -66,6 +66,8 @@ If the API cannot be reached or returns an unrecognised response, the page marks
 | `POST /api/farms/{farm_id}/monitoring/check` | Run a bounded weather/satellite check and deduplicate alerts. | Phase 7 |
 | `GET /api/farms/{farm_id}/timeline` | Return deduplicated alerts, completed visits and separate measured recovery events. | Phase 7 |
 | `PATCH /api/alerts/{alert_id}/acknowledge` | Acknowledge an owned alert. | Phase 7 |
+| `PATCH /api/auth/preferences` | Update signed-in farmer `preferred_language` (`en`/`mr`/`hi`), `large_text`, `read_aloud`, and `alerts_enabled` preferences. | Phase 8 |
+| `GET /api/farms/{farm_id}/timeline?lang=` | Accepts optional `lang` (`en`/`mr`/`hi`) to render localized alert/visit/recovery summaries preserving dates, acres and uncertainty. | Phase 8 |
 
 ## Example farm request
 

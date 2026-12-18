@@ -5,7 +5,7 @@ import secrets
 import threading
 import time
 from collections import defaultdict, deque
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
@@ -78,6 +78,14 @@ class Registration(Credentials):
         return value.strip()
 
 
+class PreferencesUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    preferred_language: Literal["en", "mr", "hi"] | None = None
+    large_text: bool | None = None
+    read_aloud: bool | None = None
+    alerts_enabled: bool | None = None
+
+
 def new_session(conn, user, request, response):
     old = request.cookies.get(COOKIE)
     if old:
@@ -100,7 +108,8 @@ def current_user(request: Request):
         raise HTTPException(401, "Please sign in to continue.")
     with connect(row_factory=dict_row) as conn:
         user = conn.execute("""
-            SELECT f.id, f.username, f.display_name, s.csrf_token
+            SELECT f.id, f.username, f.display_name, f.preferred_language,
+                   f.large_text, f.read_aloud, f.alerts_enabled, s.csrf_token
             FROM sessions s JOIN farmers f ON f.id=s.farmer_id
             WHERE s.token_hash=%s AND s.expires_at > now()
         """, (token_hash(token),)).fetchone()
@@ -122,7 +131,7 @@ def register(data: Registration, request: Request, response: Response):
         with connect(row_factory=dict_row) as conn:
             user = conn.execute("""
                 INSERT INTO farmers (username,display_name,password_hash) VALUES (%s,%s,%s)
-                RETURNING id,username,display_name
+                RETURNING id,username,display_name,preferred_language,large_text,read_aloud,alerts_enabled
             """, (data.username, data.display_name, hashed)).fetchone()
             return new_session(conn, user, request, response)
     except UniqueViolation:
@@ -132,8 +141,10 @@ def register(data: Registration, request: Request, response: Response):
 @router.post("/login", dependencies=[Depends(throttle)])
 def login(data: Credentials, request: Request, response: Response):
     with connect(row_factory=dict_row) as conn:
-        user = conn.execute("SELECT id,username,display_name,password_hash FROM farmers WHERE username=%s",
-                            (data.username,)).fetchone()
+        user = conn.execute("""
+            SELECT id,username,display_name,preferred_language,large_text,read_aloud,alerts_enabled,password_hash
+            FROM farmers WHERE username=%s
+        """, (data.username,)).fetchone()
         stored = (user or {}).get("password_hash") or DUMMY_HASH
         valid = hmac.compare_digest(password_hash(data.password, stored.split("$")[4]), stored)
         if not user or not user["password_hash"] or not valid:
@@ -145,6 +156,31 @@ def login(data: Credentials, request: Request, response: Response):
 @router.get("/me")
 def me(user: User):
     return user
+
+
+@router.patch("/preferences")
+def update_preferences(data: PreferencesUpdate, user: User):
+    updates = data.model_dump(exclude_none=True)
+    if not updates:
+        return {k: user[k] for k in ("id", "username", "display_name", "preferred_language", "large_text", "read_aloud", "alerts_enabled", "csrf_token")}
+    clauses = []
+    values = []
+    for key in ("preferred_language", "large_text", "read_aloud", "alerts_enabled"):
+        if key in updates:
+            clauses.append(f"{key} = %s")
+            values.append(updates[key])
+    values.append(user["id"])
+    with connect(row_factory=dict_row) as conn:
+        row = conn.execute(
+            f"""
+            UPDATE farmers
+            SET {", ".join(clauses)}
+            WHERE id = %s
+            RETURNING id, username, display_name, preferred_language, large_text, read_aloud, alerts_enabled
+            """,
+            values,
+        ).fetchone()
+    return {**row, "csrf_token": user["csrf_token"]}
 
 
 @router.post("/logout", status_code=204)

@@ -1,4 +1,14 @@
-export type User = { id: string; username: string; display_name: string; csrf_token: string }
+export type Lang = 'en' | 'mr' | 'hi'
+export type User = {
+  id: string
+  username: string
+  display_name: string
+  preferred_language: Lang
+  large_text: boolean
+  read_aloud: boolean
+  alerts_enabled: boolean
+  csrf_token: string
+}
 export type Point = [number, number]
 export type Boundary = { type: 'Polygon'; coordinates: Point[][] }
 export type Season = { id: string; crop: string; sowing_date: string; end_date: string | null }

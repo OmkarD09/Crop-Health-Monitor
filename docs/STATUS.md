@@ -6,10 +6,10 @@
 
 | Work | State | Evidence and scope |
 |---|---|---|
-| New project | Local work | Phase 7 on `feature/phase-7-weather-monitoring`, based on Phase 6 commit `f9570ac`. |
-| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) includes accounts, farms, drawing, seasons, [satellite comparison](../frontend/src/SatelliteAnalysis.tsx), [inspection zones & visits](../frontend/src/InspectionZones.tsx), [AI/ML evaluation](../frontend/src/AiEvaluation.tsx) and [weather, monitoring & timeline](../frontend/src/WeatherMonitoring.tsx). Diagnostics remain at /status. |
-| Backend | Running locally | Health, sessions, farms, boundaries, seasons, Sentinel-2/Sentinel-1 analysis, priority zones, visits, M01–M03 AI evaluations, Open-Meteo weather cache, bounded monitoring checks and deduplicated alerts. See the [contract](API.md). |
-| Database | Phase 7 schema | [Migration 0007_weather_monitoring_alerts](../backend/migrations/versions/0007_weather_monitoring_alerts.py) adds `weather_snapshots`, `alerts`, `monitoring_checks` and `inspections.recovery_recorded_at`. |
+| New project | Local work | Phase 8 on `feature/phase-8-farmer-experience`, based on Phase 7 commit `e2cc6d0`. |
+| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) provides the 5-tab UX ([Home](../frontend/src/HomeView.tsx), My Farm with [satellite comparison](../frontend/src/SatelliteAnalysis.tsx) & [inspection zones](../frontend/src/InspectionZones.tsx), Alerts with [weather, monitoring & timeline](../frontend/src/WeatherMonitoring.tsx), [Ask AI](../frontend/src/AiEvaluation.tsx) and [Profile](../frontend/src/ProfileView.tsx)). Diagnostics remain at /status. |
+| Backend | Running locally | Health, sessions, persisted EN/MR/HI & accessibility preferences, farms, boundaries, seasons, Sentinel-2/Sentinel-1 analysis, priority zones, visits, M01–M03 AI evaluations, Open-Meteo weather cache, bounded monitoring checks and localized alerts/timeline. See the [contract](API.md). |
+| Database | Phase 8 schema | [Migration 0008_farmer_preferences](../backend/migrations/versions/0008_farmer_preferences.py) adds `preferred_language`, `large_text`, `read_aloud` and `alerts_enabled` on `farmers`. |
 | Farmer interface | Design prototype | [Figma](https://www.figma.com/design/vUVl6E3H2qPKFDtZHDAh6b?node-id=9-3244) contains 10 mobile and 10 web screens. The 179 navigation links were checked in Figma. Voice, AI and visits are examples. |
 | Spectral comparison | Standalone experiment | [Research notes](RESEARCH.md) record the four plot counts, thresholds, sources and limits. Desktop and mobile viewport checks passed. |
 | Live monitoring | Sentinel-2 + Sentinel-1 on demand | Earth Search Sentinel-2 L2A (6 indices) and Planetary Computer Sentinel-1 RTC work on demand. Bhoonidhi LISS-IV and DLR EnMAP downloads report `blocked` without credentials (DLR archive STAC search & 30 m pixel check run live). Scheduled monitoring, zones, weather, alerts and AI remain planned. |
@@ -18,7 +18,18 @@ Follow [Setup](SETUP.md) with a private local password. The older CropMonitor ch
 
 ## Phase 1 task board
 
-**Current position** — Phase 7 (`W01`–`W03`) is complete locally. Next is Phase 8 (unifying the 5-tab farmer UX and EN/MR/HI usability/accessibility review).
+**Current position** — Phase 8 (`U01`–`U02`) is complete locally. Next is Phase 9 (field validation, observation trials and final testing report).
+
+## Phase 8 task board
+
+Branch is `feature/phase-8-farmer-experience`.
+
+| Task | State | Evidence |
+|---|---|---|
+| U01 · Connected 5-tab farmer UX & empty/stale states | Done locally | [FarmApp.tsx](../frontend/src/FarmApp.tsx), [HomeView.tsx](../frontend/src/HomeView.tsx) and [ProfileView.tsx](../frontend/src/ProfileView.tsx) connect Home, My Farm, Alerts, Ask AI and Profile on desktop and mobile with live workspace hydration, explicit empty states and >14-day stale-observation notices. |
+| U02 · EN/MR/HI localization, keyboard, touch & speech fallback | Done locally | [0008_farmer_preferences](../backend/migrations/versions/0008_farmer_preferences.py), [i18n.ts](../frontend/src/i18n.ts), [speech.ts](../frontend/src/speech.ts) and `?lang=` timeline localization preserve dates, acres, uncertainty and next actions in English, Marathi and Hindi with WAI-ARIA tab keyboard navigation, colour-independent symbols, >= 44px touch targets, large-text mode and text transcripts. External participant timing remains pending for Phase 9. |
+
+34 backend pytest cases (`61.52s`), `tsc --noEmit && vite build` and Phases 2–8 Playwright browser acceptance suites pass on 18 December 2026.
 
 ## Phase 7 task board
 

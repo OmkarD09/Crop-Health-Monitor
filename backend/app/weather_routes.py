@@ -1,6 +1,7 @@
 """Owner-scoped Phase 7 weather, monitoring check, alert and timeline routes (W01-W03)."""
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
@@ -40,11 +41,11 @@ def trigger_monitoring_check(farm_id: UUID, user: User):
 
 
 @router.get("/api/farms/{farm_id}/timeline")
-def get_timeline(farm_id: UUID, user: User):
+def get_timeline(farm_id: UUID, user: User, lang: Literal["en", "mr", "hi"] = Query(default="en")):
     """Return deduplicated alerts, completed farmer visits and measured recovery events."""
     with connect(row_factory=dict_row) as conn:
         owned(conn, farm_id, user)
-        return build_farm_timeline(conn, farm_id)
+        return build_farm_timeline(conn, farm_id, lang=lang)
 
 
 @router.patch("/api/alerts/{alert_id}/acknowledge")

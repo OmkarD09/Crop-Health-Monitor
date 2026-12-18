@@ -54,7 +54,8 @@ try {
     await click('Get satellite image')
     await page.getByText('2026-12-14', { exact: true }).waitFor()
 
-    // Verify weather observations + forecast + attribution + monitoring check.
+    // Switch to Alerts tab -> verify weather, monitoring check, alert dedup & acknowledge.
+    await page.getByRole('tab', { name: /^Alerts/ }).click()
     await page.getByRole('heading', { name: 'Weather and monitoring timeline', exact: true }).waitFor()
     await page.getByText('RECENT OBSERVED', { exact: true }).waitFor()
     await page.getByText('FORECAST', { exact: true }).waitFor()
@@ -69,18 +70,21 @@ try {
 
     // Acknowledge the alert.
     await click('Acknowledge')
-    await page.getByText('Acknowledged', { exact: true }).waitFor()
+    await page.getByText('✓ Acknowledged', { exact: true }).waitFor()
 
-    // Log a farmer visit and record recovery -> both appear separately in timeline!
+    // Switch to My Farm tab to log a farmer visit and record recovery, then inspect Alerts timeline.
+    await page.getByRole('tab', { name: 'My Farm', exact: true }).click()
     await page.getByLabel('What did you observe?', { exact: false }).fill('East row dry after weak irrigation.')
     await click('Save visit findings')
-    await page.getByText('Completed field visit', { exact: false }).waitFor()
+    await page.getByText('East row dry after weak irrigation.', { exact: true }).waitFor()
 
     const recoverySelect = page.getByLabel('Subsequent measurement status', { exact: false }).first()
     await Promise.all([
       page.waitForResponse(r => r.url().includes('/api/inspections/') && r.request().method() === 'PATCH' && r.status() === 200),
       recoverySelect.selectOption('improving'),
     ])
+    await page.getByRole('tab', { name: /^Alerts/ }).click()
+    await page.getByText('Completed field visit', { exact: false }).waitFor()
     await page.getByText('Measured recovery status: improving', { exact: false }).waitFor()
 
     await page.screenshot({ path: 'test-results/phase7-' + width + '.png', fullPage: true })

@@ -913,7 +913,10 @@ export default function SatelliteAnalysis({
                   <div className="sat-source-head">
                     <strong>{SOURCE_TITLES[key] || key}</strong>
                     <span className={`sat-status-pill sat-status-${info.status}`}>
-                      {STATUS_TEXT[info.status] || info.status}
+                      <span aria-hidden="true">
+                        {info.status === 'ready' ? '✓' : info.status === 'partial' ? '◐' : info.status === 'failed' ? '!' : '⊘'}
+                      </span>{' '}
+                      <span>{STATUS_TEXT[info.status] || info.status}</span>
                     </span>
                   </div>
                   <p>{info.pair_note || info.note || 'Checked for this date window.'}</p>

@@ -121,27 +121,59 @@ def render_template_explanation(
     ndvi_med = facts.get("ndvi_median")
     confidence = facts.get("confidence", "insufficient")
 
+    zone_names = {
+        "en": {
+            "check_first": "Check first patch",
+            "moderate_decline": "Moderate decline area",
+            "watch": "Watch area",
+            "stable": "Stable area",
+            "insufficient_data": "Unclear / insufficient data area",
+        },
+        "mr": {
+            "check_first": "प्रथम तपासण्याचा भाग",
+            "moderate_decline": "मध्यम घट झालेला भाग",
+            "watch": "लक्ष ठेवण्याचा भाग",
+            "stable": "स्थिर भाग",
+            "insufficient_data": "अपुरी माहिती असलेला भाग",
+        },
+        "hi": {
+            "check_first": "सबसे पहले जांचने का हिस्सा",
+            "moderate_decline": "मध्यम कमी वाला हिस्सा",
+            "watch": "निगरानी वाला हिस्सा",
+            "stable": "स्थिर हिस्सा",
+            "insufficient_data": "कम जानकारी वाला हिस्सा",
+        },
+    }
+    conf_names = {
+        "en": {"high": "high", "moderate": "moderate", "low": "low", "insufficient": "insufficient"},
+        "mr": {"high": "जास्त", "moderate": "मध्यम", "low": "कमी", "insufficient": "अपुऱ्या पुराव्यावर आधारित"},
+        "hi": {"high": "अधिक", "moderate": "मध्यम", "low": "कम", "insufficient": "अपर्याप्त प्रमाण"},
+    }
+
     if lang == "mr":
         date_part = (
             f"{baseline} ते {latest} दरम्यान"
             if baseline and facts.get("latest_date")
             else f"{latest} च्या प्रतिमेनुसार"
         )
+        z_label = zone_names["mr"].get(patch["zone_class"], "निवडलेला भाग") if patch else ""
+        patch_num = f" #{patch['patch_number']}" if patch and patch.get("patch_number") else ""
         loc_part = (
-            f"प्राधान्य भाग ({patch['zone_class']}, {patch['area_acres']:.2f} एकर)"
+            f"{z_label}{patch_num} ({patch['area_acres']:.2f} एकर)"
             if patch
             else f"{farm} शेत ({facts['field_area_acres']:.2f} एकर)"
         )
         val_part = (
-            f"स्वच्छ क्षेत्र {cov}% असून सरासरी NDVI {ndvi_med:.2f} आहे."
+            f"स्वच्छ क्षेत्र {cov}% असून सरासरी हिरवेपणा {ndvi_med:.2f} आहे."
             if ndvi_med is not None
             else f"स्वच्छ क्षेत्र {cov}% आहे."
         )
         if patch and patch.get("delta_ndvi") is not None:
-            val_part += f" निवडलेल्या भागात NDVI बदल {patch['delta_ndvi']:+.2f} मोजला आहे."
+            val_part += f" या भागात हिरवेपणातील बदल {patch['delta_ndvi']:+.2f} मोजला आहे."
+        conf_mr = conf_names["mr"].get(confidence, confidence)
         uncertain = (
             " ही खात्रीशीर रोगनिदान चाचणी नाही; विश्वासार्हता: "
-            f"{confidence}. कृपया प्रत्यक्ष शेतात जाऊन झाडांची, मातीची व पाण्याची तपासणी करा."
+            f"{conf_mr}. कृपया प्रत्यक्ष शेतात जाऊन झाडांची, मातीची व पाण्याची तपासणी करा."
         )
         return f"{farm}: {date_part} {loc_part} तपासणे योग्य ठरेल. {val_part}{uncertain}"
 
@@ -151,31 +183,35 @@ def render_template_explanation(
             if baseline and facts.get("latest_date")
             else f"{latest} की छवि के अनुसार"
         )
+        z_label = zone_names["hi"].get(patch["zone_class"], "चयनित क्षेत्र") if patch else ""
+        patch_num = f" #{patch['patch_number']}" if patch and patch.get("patch_number") else ""
         loc_part = (
-            f"प्राथमिकता क्षेत्र ({patch['zone_class']}, {patch['area_acres']:.2f} एकड़)"
+            f"{z_label}{patch_num} ({patch['area_acres']:.2f} एकड़)"
             if patch
             else f"{farm} खेत ({facts['field_area_acres']:.2f} एकड़)"
         )
         val_part = (
-            f"साफ दृश्य भाग {cov}% और औसत NDVI {ndvi_med:.2f} है।"
+            f"साफ दृश्य भाग {cov}% और औसत हरियाली स्तर {ndvi_med:.2f} है।"
             if ndvi_med is not None
             else f"साफ दृश्य भाग {cov}% है।"
         )
         if patch and patch.get("delta_ndvi") is not None:
-            val_part += f" इस हिस्से में NDVI बदलाव {patch['delta_ndvi']:+.2f} दर्ज हुआ है।"
+            val_part += f" इस हिस्से में हरियाली का बदलाव {patch['delta_ndvi']:+.2f} दर्ज हुआ है।"
+        conf_hi = conf_names["hi"].get(confidence, confidence)
         uncertain = (
             " यह किसी रोग या कमी की पक्की पुष्टि नहीं है; भरोसा स्तर: "
-            f"{confidence}। कृपया खेत में जाकर पौधों, मिट्टी और पानी की प्रत्यक्ष जांच करें।"
+            f"{conf_hi}। कृपया खेत में जाकर पौधों, मिट्टी और पानी की प्रत्यक्ष जांच करें।"
         )
         return f"{farm}: {date_part} {loc_part} की जांच पहले करें। {val_part}{uncertain}"
 
-    # Default English
+    # Default English — plain language without requiring technical index names.
     date_part = f"Comparing {baseline} to {latest}" if baseline and facts.get("latest_date") else f"Image date {latest}"
     if patch and patch["zone_class"] in {"check_first", "moderate_decline", "watch"}:
         patch_id = f" #{patch['patch_number']}" if patch.get("patch_number") else ""
-        delta_txt = f" (ΔNDVI {patch['delta_ndvi']:+.2f})" if patch.get("delta_ndvi") is not None else ""
+        z_label = zone_names["en"].get(patch["zone_class"], patch["zone_class"].replace("_", " "))
+        delta_txt = f" (greenness change {patch['delta_ndvi']:+.2f})" if patch.get("delta_ndvi") is not None else ""
         focus = (
-            f"Start with {patch['zone_class'].replace('_', ' ')}{patch_id} "
+            f"Start with {z_label}{patch_id} "
             f"covering {patch['area_acres']:.2f} acres{delta_txt}."
         )
     elif patch and patch["zone_class"] == "insufficient_data":
@@ -183,7 +219,7 @@ def render_template_explanation(
     else:
         focus = f"Readings across {farm} ({facts['field_area_acres']:.2f} acres) appear steady."
 
-    med_txt = f" Field median NDVI is {ndvi_med:.2f}." if ndvi_med is not None else ""
+    med_txt = f" Field average greenness is {ndvi_med:.2f}." if ndvi_med is not None else ""
     reasons = " ".join(facts.get("withheld_reasons") or [])
     extra = f" Note: {reasons}" if reasons else ""
     return (

@@ -6,19 +6,32 @@ import {
   type Analysis,
   type Farm,
   type FarmTimeline,
+  type Lang,
   type MonitoringStatus,
   type WeatherSnapshot,
 } from './api'
+import { UI_COPY } from './i18n'
 
 export default function WeatherMonitoring({
   farm,
   activeAnalysis,
+  lang = 'en',
+  alertsEnabled = true,
   refreshKey = 0,
+  onSync,
 }: {
   farm: Farm
   activeAnalysis: Analysis | null
+  lang?: Lang
+  alertsEnabled?: boolean
   refreshKey?: number
+  onSync?: (data: {
+    weather: WeatherSnapshot
+    monitoring: MonitoringStatus
+    timeline: FarmTimeline
+  }) => void
 }) {
+  const aCopy = UI_COPY[lang].alertsTab
   const [weather, setWeather] = useState<WeatherSnapshot | null>(null)
   const [monitoring, setMonitoring] = useState<MonitoringStatus | null>(null)
   const [timeline, setTimeline] = useState<FarmTimeline | null>(null)
@@ -30,15 +43,16 @@ export default function WeatherMonitoring({
       const [w, m, t] = await Promise.all([
         api<WeatherSnapshot>(`/farms/${farm.id}/weather`),
         api<MonitoringStatus>(`/farms/${farm.id}/monitoring`),
-        api<FarmTimeline>(`/farms/${farm.id}/timeline`),
+        api<FarmTimeline>(`/farms/${farm.id}/timeline?lang=${lang}`),
       ])
       setWeather(w)
       setMonitoring(m)
       setTimeline(t)
+      onSync?.({ weather: w, monitoring: m, timeline: t })
     } catch (e) {
       setError((e as Error).message)
     }
-  }, [farm.id])
+  }, [farm.id, lang, onSync])
 
   useEffect(() => {
     void loadAll()
@@ -52,9 +66,11 @@ export default function WeatherMonitoring({
         `/farms/${farm.id}/monitoring/check`,
         'POST'
       )
+      const nextTimeline = await api<FarmTimeline>(`/farms/${farm.id}/timeline?lang=${lang}`)
       setMonitoring(res.monitoring)
       setWeather(res.weather)
-      setTimeline(await api<FarmTimeline>(`/farms/${farm.id}/timeline`))
+      setTimeline(nextTimeline)
+      onSync?.({ weather: res.weather, monitoring: res.monitoring, timeline: nextTimeline })
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -65,7 +81,11 @@ export default function WeatherMonitoring({
   async function acknowledge(alertId: string) {
     try {
       await api(`/alerts/${alertId}/acknowledge`, 'PATCH')
-      setTimeline(await api<FarmTimeline>(`/farms/${farm.id}/timeline`))
+      const nextTimeline = await api<FarmTimeline>(`/farms/${farm.id}/timeline?lang=${lang}`)
+      setTimeline(nextTimeline)
+      if (weather && monitoring) {
+        onSync?.({ weather, monitoring, timeline: nextTimeline })
+      }
     } catch (e) {
       setError((e as Error).message)
     }
@@ -78,17 +98,21 @@ export default function WeatherMonitoring({
     <section className="panel wm-section" aria-labelledby="wm-heading">
       <div className="sat-header">
         <div>
-          <p className="eyebrow">PHASE 7 · WEATHER, MONITORING & HISTORY</p>
-          <h2 id="wm-heading">Weather and monitoring timeline</h2>
-          <p className="sat-subtitle">
-            Attributed local weather context, scheduled check status, deduplicated alerts and recovery history.
-          </p>
+          <p className="eyebrow">{aCopy.eyebrow}</p>
+          <h2 id="wm-heading">{aCopy.heading}</h2>
+          <p className="sat-subtitle">{aCopy.subtitle}</p>
         </div>
         <button type="button" className="secondary" onClick={() => void runCheck()} disabled={checking}>
           <RefreshCw size={15} className={checking ? 'sat-spin' : ''} />
-          {checking ? 'Checking…' : 'Run monitoring check'}
+          {checking ? aCopy.checking : aCopy.runCheck}
         </button>
       </div>
+
+      {!alertsEnabled && (
+        <p className="map-note" role="status">
+          {aCopy.alertsDisabledBanner}
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="error">
@@ -99,10 +123,10 @@ export default function WeatherMonitoring({
       <div className="wm-grid">
         <div className="ai-card">
           <div className="ai-card-head">
-            <h3><CloudRain size={17} /> Local weather context</h3>
+            <h3><CloudRain size={17} /> {aCopy.weatherTitle}</h3>
             {weather && (
               <span className={`sat-status-pill sat-status-${weather.status === 'available' ? 'ready' : 'failed'}`}>
-                {weather.status === 'available' ? 'Available' : 'Unavailable'}
+                {weather.status === 'available' ? aCopy.available : aCopy.unavailable}
               </span>
             )}
           </div>
@@ -117,7 +141,7 @@ export default function WeatherMonitoring({
             <>
               <div className="wm-weather-cols">
                 <div>
-                  <span className="eyebrow">RECENT OBSERVED</span>
+                  <span className="eyebrow">{aCopy.recentObserved}</span>
                   <ul className="wm-day-list">
                     {recentObs.map(d => (
                       <li key={d.date}>
@@ -130,7 +154,7 @@ export default function WeatherMonitoring({
                   </ul>
                 </div>
                 <div>
-                  <span className="eyebrow">FORECAST</span>
+                  <span className="eyebrow">{aCopy.forecast}</span>
                   <ul className="wm-day-list">
                     {forecast.map(d => (
                       <li key={d.date}>
@@ -152,16 +176,23 @@ export default function WeatherMonitoring({
           {monitoring && (
             <div className="wm-monitor-box">
               <div className="visit-head">
-                <strong>Monitoring health</strong>
+                <strong>{aCopy.monitoringHealth}</strong>
                 <span className={`sat-status-pill sat-status-${monitoring.latest_check?.status === 'ok' ? 'ready' : monitoring.downtime_active ? 'failed' : 'blocked'}`}>
-                  {monitoring.latest_check ? monitoring.latest_check.status : 'Not checked yet'}
+                  {monitoring.latest_check ? (
+                    <>
+                      <span aria-hidden="true">{monitoring.latest_check.status === 'ok' ? '✓' : '!'}</span>{' '}
+                      <span>{monitoring.latest_check.status}</span>
+                    </>
+                  ) : (
+                    <span>{aCopy.notChecked}</span>
+                  )}
                 </span>
               </div>
               <small>
-                Last successful check:{' '}
+                {aCopy.lastSuccess}{' '}
                 {monitoring.last_successful_check
                   ? monitoring.last_successful_check.slice(0, 16).replace('T', ' ') + ' UTC'
-                  : 'None recorded yet'}
+                  : aCopy.noneRecorded}
               </small>
               {monitoring.downtime_active && monitoring.latest_check?.downtime_reason && (
                 <p className="map-note">
@@ -179,18 +210,25 @@ export default function WeatherMonitoring({
 
         <div className="ai-card">
           <div className="ai-card-head">
-            <h3><CalendarClock size={17} /> Alerts, visits & recovery timeline</h3>
+            <h3><CalendarClock size={17} /> {aCopy.timelineTitle}</h3>
             <span className="sat-status-pill">
               <Bell size={12} /> {timeline?.alerts.length || 0} alert(s)
             </span>
           </div>
 
-          {!!timeline?.alerts.length && (
+          {!timeline?.alerts.length ? (
+            <p className="sat-empty">{aCopy.noAlertsYet}</p>
+          ) : (
             <div className="wm-alerts-box" aria-label="Deduplicated alerts">
               {timeline.alerts.map(a => (
                 <div key={a.id} className="wm-alert-row">
                   <div>
-                    <strong>{a.title}</strong>
+                    <div className="wm-alert-head">
+                      <span className={`sat-status-pill sat-status-${a.severity === 'high' ? 'failed' : 'partial'}`}>
+                        {aCopy.severityLabels[(a.severity as 'high' | 'medium' | 'low') || 'low'] || a.severity}
+                      </span>
+                      <strong>{a.title}</strong>
+                    </div>
                     <small>
                       {a.observed_at ? a.observed_at.slice(0, 10) : '—'} · {acres(a.affected_area_m2)} ac ·{' '}
                       {a.scene_id || 'analysis'}
@@ -199,10 +237,12 @@ export default function WeatherMonitoring({
                   </div>
                   {!a.acknowledged ? (
                     <button type="button" className="secondary" onClick={() => void acknowledge(a.id)}>
-                      Acknowledge
+                      {aCopy.acknowledge}
                     </button>
                   ) : (
-                    <span className="sat-status-pill">Acknowledged</span>
+                    <span className="sat-status-pill">
+                      <span>{aCopy.acknowledged}</span>
+                    </span>
                   )}
                 </div>
               ))}
@@ -210,7 +250,7 @@ export default function WeatherMonitoring({
           )}
 
           {!timeline?.events.length ? (
-            <p className="hint">No alerts, field visits or satellite observations recorded yet.</p>
+            <p className="hint">{aCopy.timelineEmpty}</p>
           ) : (
             <ol className="wm-timeline" aria-label="Farm history timeline">
               {timeline.events.map(ev => (

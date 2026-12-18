@@ -2,7 +2,7 @@
 
 [Team guide](../README.md) · [Claim a task](STATUS.md) · [How to contribute](../CONTRIBUTING.md)
 
-**Phase 7 complete locally.** Attributed weather observations/forecasts with outage fallback, bounded monitoring checks with visible downtime, deduplicated alerts and a unified alert/visit/recovery timeline pass local acceptance checks. Next is Phase 8 (complete 5-tab farmer UX and EN/MR/HI accessibility review).
+**Phase 8 complete locally.** Connected the 5-tab farmer UX (`Home`, `My Farm`, `Alerts`, `Ask AI`, `Profile`) across desktop and mobile with persisted English/Marathi/Hindi preferences, colour-independent symbols, keyboard tab navigation, `>= 44px` touch targets, stale-observation warnings, and read-aloud/voice fallback. Next is Phase 9 (field validation and testing report).
 
 ## Delivery plan
 
@@ -107,10 +107,10 @@ A single scene shows spatial differences. A claim that the crop declined require
 
 **Requires** working farm and inspection flows. Build screens during earlier phases and reserve this phase for integration and usability.
 
-- [ ] **U01 · Frontend** — Connect [Home, My Farm, Alerts, Ask AI and Profile](PRODUCT.md) on mobile and desktop. Replace every prototype value with measured data or an explicit empty state.
-- [ ] **U02 · Language and accessibility** — Review English, Marathi and Hindi. Test keyboard navigation, colour-independent labels, touch targets and voice or read-aloud support with text fallback.
+- [x] **U01 · Frontend** — Connect [Home, My Farm, Alerts, Ask AI and Profile](PRODUCT.md) on mobile and desktop. Replace every prototype value with measured data or an explicit empty state.
+- [x] **U02 · Language and accessibility** — Review English, Marathi and Hindi. Test keyboard navigation, colour-independent labels, touch targets and voice or read-aloud support with text fallback.
 
-**Done when** a new user can identify the priority location and next action, complete an inspection and change language without knowing an index name. Record whether the ten-second comprehension target was met.
+**Done when** a new user can identify the priority location and next action, complete an inspection and change language without knowing an index name. Record whether the ten-second comprehension target was met. *(Automated layout, 44px touch-target, keyboard navigation, EN/MR/HI alert/timeline checks, and jargon-free Home priority summary pass locally; external human-participant 10-second comprehension timing is scheduled to be recorded in Phase 9 `V01`.)*
 
 ## Phase 9 — Validate in the field
 

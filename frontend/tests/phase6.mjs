@@ -54,6 +54,7 @@ try {
     await click('Get satellite image')
     await page.getByText('2026-12-14', { exact: true }).waitFor()
 
+    await page.getByRole('tab', { name: 'Ask AI', exact: true }).click()
     await page.getByRole('heading', { name: 'Ask AI and model evaluation', exact: true }).waitFor()
 
     // Test EN -> Marathi -> Hindi grounded explanations with template fallback.
@@ -62,14 +63,15 @@ try {
     await page.locator('.ai-answer-text').getByText('2026-12-14', { exact: false }).waitFor()
 
     await click('मराठी')
-    await click('Explain measurements')
+    await click('मोजमाप समजावून सांगा')
     await page.locator('.ai-answer-text').getByText('एकर', { exact: false }).waitFor()
 
     await click('हिन्दी')
-    await click('Explain measurements')
+    await click('माप समझाएं')
     await page.locator('.ai-answer-text').getByText('एकड़', { exact: false }).waitFor()
 
     // Run M01 ML comparison & verify M03 XGBoost deferred gate.
+    await click('English')
     await click('Run ML comparison')
     await page.getByText('Phase 5 transparent rules:', { exact: false }).waitFor()
     await page.getByText('K-Means (k=4)', { exact: true }).waitFor()
