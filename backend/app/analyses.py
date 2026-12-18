@@ -183,6 +183,8 @@ def _serialize_analysis(conn, row: dict[str, Any]) -> dict[str, Any]:
         "ndvi_stats": ndvi_stats,
         "sources": _fetch_sources(conn, row),
         "sources_status": row.get("sources_status") or {},
+        "baseline_analysis_id": row.get("baseline_analysis_id"),
+        "comparison_summary": row.get("comparison_summary") or {},
         "exclusions": summary.get("exclusions"),
         "layers": layers,
         "available_layers": available_layers,

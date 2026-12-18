@@ -236,3 +236,40 @@
 @media (max-width: 720px) {
   .sat-sources-grid { grid-template-columns: 1fr; }
 }
+
+/* Phase 5 · Inspection priority zones & field visit log */
+.zone-section { margin-top: 28px; }
+.zone-controls { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
+.zone-controls label { margin: 0; min-width: 220px; }
+.zone-workspace { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(270px, 1fr); gap: 22px; align-items: start; margin-top: 18px; }
+.zone-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.zone-water-toggle { margin: 0 !important; display: inline-flex !important; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
+.zone-water-toggle input { width: auto !important; min-height: 0 !important; margin: 0 !important; }
+.zone-map-canvas { height: 390px; }
+.zone-reconcile { display: flex; flex-wrap: wrap; gap: 8px 18px; background: #f4f8f0; border: 1px solid #dfe9d8; border-radius: 10px; padding: 10px 14px; margin-top: 12px; font-size: 13px; color: #3d5648; }
+.zone-patch-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 14px; }
+.farm-app .zone-patch-btn { display: flex; align-items: center; gap: 10px; text-align: left; background: #fafcf8; border: 1px solid #dfe8d9; border-radius: 10px; padding: 10px 12px; min-height: 44px; color: #193e30; }
+.farm-app .zone-patch-btn.selected { border-color: #146448; background: #edf5ea; }
+.zone-patch-btn small { display: block; font-size: 11px; color: #677b6c; font-weight: 400; }
+.zone-dot { width: 12px; height: 12px; border-radius: 4px; flex: none; }
+.zone-side { display: grid; gap: 16px; }
+.zone-detail-card { background: #fff9eb; border: 1px solid #f0dfb9; border-radius: 12px; padding: 16px; display: grid; gap: 8px; }
+.zone-next-step { display: flex; gap: 7px; align-items: flex-start; font-size: 13px; color: #2b4537; font-weight: 600; }
+.zone-next-step svg { flex: none; margin-top: 3px; color: #8c481e; }
+.zone-reason { font-size: 13px; color: #546657; }
+.zone-detail-card small { font-size: 12px; color: #6d7c6e; }
+.visit-form { background: #f7faf4; border: 1px solid #dfe7d9; border-radius: 12px; padding: 16px; }
+.visit-form h3, .visit-history h3 { display: flex; align-items: center; gap: 8px; }
+.visit-form textarea { display: block; width: 100%; border: 1px solid #cbd7cc; border-radius: 7px; padding: 10px 12px; background: white; margin-top: 7px; font-family: inherit; font-size: 14px; color: #263d30; resize: vertical; }
+.visit-form button { margin-top: 14px; }
+.visit-history { margin-top: 24px; padding-top: 18px; border-top: 1px solid #e6ece1; }
+.visit-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 12px; }
+.visit-card { background: #fafcf8; border: 1px solid #e1e9dc; border-radius: 11px; padding: 14px 16px; display: grid; gap: 6px; }
+.visit-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.visit-head small { font-size: 12px; color: #687c6d; }
+.visit-card p { font-size: 14px; color: #2a4536; }
+.visit-recovery { margin: 6px 0 0 !important; display: flex !important; align-items: center; gap: 10px; flex-wrap: wrap; }
+.visit-recovery select { margin-top: 0 !important; min-height: 36px !important; padding: 6px 10px !important; font-size: 13px !important; width: auto !important; }
+@media (max-width: 960px) {
+  .zone-workspace { grid-template-columns: 1fr; }
+}

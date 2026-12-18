@@ -14,6 +14,7 @@
 | D08 | Implemented 17 Dec 2026 · Codex | Use a short-lived connection per health check so the next request can recover after a database restart. Test PostgreSQL before PostGIS to distinguish a failed extension from an unreachable database. | Revisit pooling under concurrent farm workloads. The page reports unknown when a dependency cannot be checked. |
 | D09 | Implemented 17 Dec 2026 · Codex | Use a deferred active-boundary reference and database-generated geodesic area to preserve rollback consistency and prevent client-supplied area. | Phase 2 must save both rows atomically and link owner IDs to authenticated farmers. Review permissions before real data. |
 | D10 | Implemented 18 Dec 2026 · Phase 3 | Retrieve Sentinel-2 L2A via Earth Search STAC, apply STAC `raster:bands` calibration once (when GeoTIFF tags are identity), resample 20 m `SCL` nearest-neighbour, reconcile partial pixel overlap against saved field area, and store protected PNG/grid outputs under ignored `data/analyses/`. | Revisit when adding Sentinel-1/Resourcesat-2A/EnMAP or queuing across worker processes in Phase 4+. |
+| D11 | Implemented 18 Dec 2026 · Phase 5 | Partition every field polygon into mutually exclusive clipped `zones` (`check_first`, `moderate_decline`, `watch`, `stable`, `insufficient_data`) keeping `possible_water` as `is_overlay=true`, and store farmer visits with `ON DELETE SET NULL` on `analysis_id` and separate `recovery_status`. | Revisit thresholds when field-validated observations accumulate in Phase 9. |
 
 ## Adding a decision
 

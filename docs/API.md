@@ -49,8 +49,14 @@ If the API cannot be reached or returns an unrecognised response, the page marks
 | `POST /api/farms/{farm_id}/analyses` | Queue Sentinel-2 analysis for `season_id` (optional), `start_date` and `end_date`. Return 202 and initial record. | Phase 3 |
 | `GET /api/farms/{farm_id}/analyses` | List past and active analyses for an owned farm, newest first. | Phase 3 |
 | `GET /api/analyses/{analysis_id}` | Return state (`queued`, `running`, `ready`, `partial`, `no_data`, `failed`), coverage, area reconciliation, sources, exclusions and layer URLs. | Phase 3 |
-| `GET /api/analyses/{analysis_id}/layers/{layer_name}` | Serve owner-checked `visible.png` or `ndvi.png` overlay. | Phase 3 |
+| `GET /api/analyses/{analysis_id}/layers/{layer_name}.png` | Serve owner-checked PNG overlay (`visible`, `ndvi`, `ndre`, `ndmi`, `ndwi`, `evi`, `savi`, `radar_vh_vv`, `radar_change`). | Phase 3/4 |
 | `GET /api/analyses/{analysis_id}/grid` | Serve owner-checked aligned pixel NDVI values and exclusion status codes. | Phase 3 |
+| `GET /api/analyses/{analysis_id}/layers/{layer_name}/grid` | Serve owner-checked inspection grid for a specific optical or radar layer. | Phase 4 |
+| `GET /api/analyses/{analysis_id}/zones` | Return clipped non-overlapping priority zones, separate `possible_water` overlay and area reconciliation. | Phase 5 |
+| `POST /api/analyses/{analysis_id}/zones` | Recompute priority zones against a chosen `baseline_analysis_id` or `exclude_sources`. | Phase 5 |
+| `GET /api/farms/{farm_id}/inspections` | List recorded farmer field visits for an owned farm, newest first. | Phase 5 |
+| `POST /api/farms/{farm_id}/inspections` | Save farmer field-walk findings independently of subsequent measurements. | Phase 5 |
+| `PATCH /api/inspections/{inspection_id}` | Update `recovery_status` or `follow_up` after later observations. | Phase 5 |
 
 ## Example farm request
 

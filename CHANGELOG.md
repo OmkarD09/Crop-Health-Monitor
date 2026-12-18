@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 18 December 2026 — Phase 5 priority inspection zones and field visits
+
+- Added transparent temporal rule baseline (`Z01`) requiring minimum 50% clear coverage, 3–45 day gaps, matching boundary versions and non-correlated source rules, with alert downgrades/withholding and source-ablation support.
+- Added clipped non-overlapping priority zones (`check_first`, `moderate_decline`, `watch`, `stable`, `insufficient_data`) preserving disconnected patches and reconciling total zone area with `field_area_m2`, plus a separate `possible_water` overlay (`Z02`).
+- Added migration `0005_zones_and_inspections`, owner-scoped zone and inspection APIs, interactive priority zone map, practical next inspection steps, and independent farmer visit/recovery logging (`Z03`).
+- Verified with 27 backend pytest cases and Playwright desktop/mobile checks across Phases 2–5 (`verify_phase2.py` through `verify_phase5.py`).
+
 ### 18 December 2026 — Phase 4 multi-index optical, Sentinel-1 radar and LISS-IV / EnMAP evaluation
 
 - Added Sentinel-2 `NDRE` (20 m), `NDMI` (20 m), `NDWI` (10 m), `EVI` (10 m) and `SAVI` (10 m) calculations using native 10 m and 20 m grids (`D01`).

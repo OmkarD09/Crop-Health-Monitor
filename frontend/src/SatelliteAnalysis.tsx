@@ -392,9 +392,11 @@ function SatelliteStage({
 export default function SatelliteAnalysis({
   farm,
   versions,
+  onAnalysesChange,
 }: {
   farm: Farm
   versions: Version[]
+  onAnalysesChange?: (analyses: Analysis[], active: Analysis | null) => void
 }) {
   const initialSeason = farm.seasons?.[0]?.id || ''
   const initialDates = defaultWindow(farm, initialSeason)
@@ -460,6 +462,10 @@ export default function SatelliteAnalysis({
     setError('')
     void loadList()
   }, [loadList])
+
+  useEffect(() => {
+    onAnalysesChange?.(analyses, active)
+  }, [analyses, active, onAnalysesChange])
 
   // Poll while queued or running.
   useEffect(() => {

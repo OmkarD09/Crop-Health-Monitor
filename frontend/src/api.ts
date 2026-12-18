@@ -62,11 +62,64 @@ export type Analysis = {
     crs: string
   } | null
   available_layers?: AvailableLayer[]
+  baseline_analysis_id?: string | null
+  comparison_summary?: Record<string, unknown>
   advisory: string | null
   error: string | null
   created_at: string
   started_at: string | null
   completed_at: string | null
+}
+export type ZoneClass = 'check_first' | 'moderate_decline' | 'watch' | 'stable' | 'insufficient_data' | 'possible_water'
+export type ZoneItem = {
+  id: string
+  zone_class: ZoneClass
+  label: string
+  is_overlay: boolean
+  area_m2: number
+  geometry: { type: 'MultiPolygon'; coordinates: Point[][][] }
+  evidence: {
+    patch_number?: number
+    sources?: string[]
+    latest_date?: string | null
+    baseline_date?: string | null
+    delta_ndvi_mean?: number | null
+    ndvi_latest_mean?: number | null
+    ndvi_baseline_mean?: number | null
+    radar_delta_db?: number | null
+    confidence?: string
+    withheld_reason?: string | null
+    reason?: string
+    next_step?: string
+  }
+}
+export type ZonesPayload = {
+  analysis_id: string
+  baseline_analysis_id: string | null
+  comparison_summary: {
+    confidence?: string
+    independent_sources?: string[]
+    withhold_all?: boolean
+    reasons?: string[]
+    field_area_m2?: number
+    reconciled_total_m2?: number
+    water_overlay_m2?: number
+    zone_totals_m2?: Record<string, number>
+  }
+  zones: ZoneItem[]
+}
+export type InspectionRecord = {
+  id: string
+  farm_id: string
+  analysis_id: string | null
+  zone_id: string | null
+  visited_at: string
+  patch_label: string | null
+  findings: string
+  condition_tag: string
+  follow_up: string | null
+  recovery_status: string
+  created_at: string
 }
 export type AnalysisGrid = {
   layer_key?: string

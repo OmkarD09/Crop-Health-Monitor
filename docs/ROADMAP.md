@@ -2,7 +2,7 @@
 
 [Team guide](../README.md) · [Claim a task](STATUS.md) · [How to contribute](../CONTRIBUTING.md)
 
-**Phase 4 optical & radar sources complete locally (with LISS-IV and EnMAP credential-block evaluations documented).** Next is Phase 5, combining compatible observations over time into transparent inspection priority zones.
+**Phase 5 complete locally.** Transparent rule baseline, non-overlapping priority zones, separate surface-water overlay and independent farmer field visits pass local acceptance checks. Next is Phase 6, evaluating AI clustering/anomaly models and local plain-language explanations against the rule baseline.
 
 ## Delivery plan
 
@@ -77,9 +77,9 @@ A single scene shows spatial differences. A claim that the crop declined require
 
 **Requires** compatible observations and dates. Start with the Phase 3 time series while extra providers are being evaluated.
 
-- [ ] **Z01 · Analysis** — Compare the same field and crop stage over time. Define documented rules for usable evidence, disagreement, stale inputs and insufficient coverage.
-- [ ] **Z02 · Geospatial** — Build non-overlapping priority zones, preserve disconnected patches, clip area to the field and account for unknown coverage. Keep possible surface water as a separate overlay.
-- [ ] **Z03 · Product** — Show the patch, measured change, dates, evidence and next inspection step. Save farmer findings independently of recovery.
+- [x] **Z01 · Analysis** — Compare the same field and crop stage over time. Define documented rules for usable evidence, disagreement, stale inputs and insufficient coverage.
+- [x] **Z02 · Geospatial** — Build non-overlapping priority zones, preserve disconnected patches, clip area to the field and account for unknown coverage. Keep possible surface water as a separate overlay.
+- [x] **Z03 · Product** — Show the patch, measured change, dates, evidence and next inspection step. Save farmer findings independently of recovery.
 
 **Done when** a reviewer can trace a highlighted patch to its inputs, remove one provider and still obtain a justified result or a clear insufficient-data message.
 

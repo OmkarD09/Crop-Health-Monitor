@@ -66,3 +66,56 @@ class AnalysisResponse(BaseModel):
     created_at: datetime
     started_at: datetime | None = None
     completed_at: datetime | None = None
+
+
+class ZonesRequest(BaseModel):
+    """Request to compute or recompute Phase 5 inspection zones for an analysis."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    baseline_analysis_id: UUID | None = None
+    exclude_sources: list[Literal["sentinel-2", "sentinel-1"]] = Field(default_factory=list)
+
+
+class InspectionCreate(BaseModel):
+    """Record a farmer field-walk finding independently of subsequent satellite measurements."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    analysis_id: UUID | None = None
+    zone_id: UUID | None = None
+    visited_at: datetime | None = None
+    patch_label: str | None = Field(default=None, max_length=120)
+    findings: str = Field(min_length=1, max_length=1000)
+    condition_tag: Literal[
+        "pest_or_disease",
+        "water_stress",
+        "waterlogging",
+        "nutrient",
+        "soil_or_weed",
+        "normal_growth",
+        "unknown",
+    ] = "unknown"
+    follow_up: str | None = Field(default=None, max_length=500)
+    recovery_status: Literal[
+        "pending_recheck",
+        "improving",
+        "stable",
+        "worsening",
+        "inconclusive",
+    ] = "pending_recheck"
+
+
+class InspectionUpdate(BaseModel):
+    """Update recovery status or follow-up after subsequent measurements."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    follow_up: str | None = Field(default=None, max_length=500)
+    recovery_status: Literal[
+        "pending_recheck",
+        "improving",
+        "stable",
+        "worsening",
+        "inconclusive",
+    ] | None = None

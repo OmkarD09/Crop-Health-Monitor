@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, Leaf, LogOut, MapPin, Plus, Sprout } from 'lucide-react'
-import { api, ApiError, session, acres, hectares, type User, type Farm, type Version, type Season } from './api'
+import { api, ApiError, session, acres, hectares, type Analysis, type User, type Farm, type Version, type Season } from './api'
 import FarmMap from './FarmMap'
 import BoundaryEditor from './BoundaryEditor'
 import SatelliteAnalysis from './SatelliteAnalysis'
+import InspectionZones from './InspectionZones'
 
 function AccountForm({ onUser }: { onUser: (u: User) => void }) {
   const [register, setRegister] = useState(false)
@@ -60,6 +61,12 @@ function FarmDetail({ farm, onEdit, onBack, onRefresh }: {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [addSeason, setAddSeason] = useState(false)
+  const [farmAnalyses, setFarmAnalyses] = useState<Analysis[]>([])
+  const [activeAnalysis, setActiveAnalysis] = useState<Analysis | null>(null)
+  const handleAnalysesChange = useCallback((items: Analysis[], current: Analysis | null) => {
+    setFarmAnalyses(items)
+    setActiveAnalysis(current)
+  }, [])
   useEffect(() => {
     api<Version[]>('/farms/' + farm.id + '/boundaries').then(setVersions).catch(e => setError(e.message))
   }, [farm.id, farm.boundary_version])
@@ -111,7 +118,8 @@ function FarmDetail({ farm, onEdit, onBack, onRefresh }: {
         {error && <p role="alert" className="error">{error}</p>}
       </aside>
     </div>
-    <SatelliteAnalysis farm={farm} versions={versions} />
+    <SatelliteAnalysis farm={farm} versions={versions} onAnalysesChange={handleAnalysesChange} />
+    <InspectionZones farm={farm} analyses={farmAnalyses} activeAnalysis={activeAnalysis} />
   </main>
 }
 

@@ -549,6 +549,9 @@ def run_analysis(
                 analysis_id,
             ),
         )
+        from app.zones import build_zones_for_analysis
+
+        build_zones_for_analysis(conn, analysis_id)
 
 
 def recover_interrupted_analyses() -> None:

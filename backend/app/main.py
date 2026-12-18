@@ -12,6 +12,7 @@ from app.analyses import router as analyses_router
 from app.analysis_service import recover_interrupted_analyses
 from app.database import connect
 from app.farms import router as farms_router
+from app.inspections import router as inspections_router
 
 
 @asynccontextmanager
@@ -24,6 +25,7 @@ app = FastAPI(title="Crop Health Monitor", dependencies=[Depends(check_origin)],
 app.include_router(accounts_router)
 app.include_router(farms_router)
 app.include_router(analyses_router)
+app.include_router(inspections_router)
 
 
 @app.middleware("http")
