@@ -16,6 +16,13 @@ class Settings(BaseSettings):
     db_port: int = Field(default=55432, ge=1, le=65535)
     db_name: str = Field(default="crop_monitor", pattern=r"^[a-zA-Z0-9_]+$")
     earth_search_stac_url: str = Field(default="https://earth-search.aws.element84.com/v1")
+    planetary_computer_stac_url: str = Field(default="https://planetarycomputer.microsoft.com/api/stac/v1")
+    planetary_computer_sas_url: str = Field(default="https://planetarycomputer.microsoft.com/api/sas/v1/sign")
+    enmap_stac_url: str = Field(default="https://geoservice.dlr.de/eoc/ogc/stac/v1")
+    bhoonidhi_user_id: str | None = None
+    bhoonidhi_password: SecretStr | None = None
+    dlr_eoc_username: str | None = None
+    dlr_eoc_password: SecretStr | None = None
     data_dir: Path = Field(default=ROOT / "data")
 
 

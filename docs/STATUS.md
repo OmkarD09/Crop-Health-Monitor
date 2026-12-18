@@ -6,19 +6,32 @@
 
 | Work | State | Evidence and scope |
 |---|---|---|
-| New project | Local work | Phase 3 on `feature/phase-3-sentinel-2`, based on `9b3252d`. |
-| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) includes accounts, farms, drawing, seasons and [satellite comparison](../frontend/src/SatelliteAnalysis.tsx). Diagnostics remain at /status. |
-| Backend | Running locally | Health, local account sessions, owner-scoped farms, boundary history, seasons and Sentinel-2 analysis jobs/layers. See the [contract](API.md). |
-| Database | Phase 3 schema | [Migration 0003_analyses](../backend/migrations/versions/0003_analyses.py) adds observations, analyses and observation links. |
+| New project | Local work | Phase 4 on `feature/phase-4-satellite-coverage`, based on Phase 3 commit `960b99d`. |
+| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) includes accounts, farms, drawing, seasons and multi-layer [satellite comparison](../frontend/src/SatelliteAnalysis.tsx). Diagnostics remain at /status. |
+| Backend | Running locally | Health, local account sessions, owner-scoped farms, boundary history, seasons, 6 Sentinel-2 optical indices, Sentinel-1 RTC radar and LISS-IV/EnMAP availability adapters. See the [contract](API.md). |
+| Database | Phase 4 schema | [Migration 0004_multi_source](../backend/migrations/versions/0004_multi_source.py) adds `analysis_layers` and `analyses.sources_status`. |
 | Farmer interface | Design prototype | [Figma](https://www.figma.com/design/vUVl6E3H2qPKFDtZHDAh6b?node-id=9-3244) contains 10 mobile and 10 web screens. The 179 navigation links were checked in Figma. Voice, AI and visits are examples. |
 | Spectral comparison | Standalone experiment | [Research notes](RESEARCH.md) record the four plot counts, thresholds, sources and limits. Desktop and mobile viewport checks passed. |
-| Live monitoring | Sentinel-2 on demand | Earth Search Sentinel-2 L2A search and NDVI comparison work on demand. Scheduled monitoring, Sentinel-1/Resourcesat-2A/EnMAP, weather, alerts and AI remain planned. |
+| Live monitoring | Sentinel-2 + Sentinel-1 on demand | Earth Search Sentinel-2 L2A (6 indices) and Planetary Computer Sentinel-1 RTC work on demand. Bhoonidhi LISS-IV and DLR EnMAP downloads report `blocked` without credentials (DLR archive STAC search & 30 m pixel check run live). Scheduled monitoring, zones, weather, alerts and AI remain planned. |
 
 Follow [Setup](SETUP.md) with a private local password. The older CropMonitor checkout is separate.
 
 ## Phase 1 task board
 
-**Current position** — Phase 3 is complete locally. Phase 1 second-machine acceptance remains open. Next is Phase 4, expanding satellite indices and radar coverage.
+**Current position** — Phase 4 (`D01`–`D04`) is implemented locally with Sentinel-2 optical + Sentinel-1 radar working live and LISS-IV / EnMAP credential blocks recorded explicitly. Next is Phase 5 (inspection priority zones).
+
+## Phase 4 task board
+
+Branch is `feature/phase-4-satellite-coverage`.
+
+| Task | State | Evidence |
+|---|---|---|
+| D01 · Optical indices (`NDRE`, `NDMI`, `NDWI`, `EVI`, `SAVI`) | Done locally | [geospatial.py](../backend/app/geospatial.py) computes 10 m (`NDVI`, `NDWI`, `EVI`, `SAVI`) and true native 20 m (`NDRE`, `NDMI`) layers; verified in [test_phase4.py](../backend/tests/test_phase4.py) and live Earth Search scene `S2C_43QDB_20261209_0_L2A`. |
+| D02 · Sentinel-1 RTC radar | Done locally | [radar.py](../backend/app/radar.py) matches `(orbit_state, relative_orbit, instrument_mode)` and `VV`/`VH`, computes `VH/VV` dB and `ΔVH` dB separately from optical greenness; verified in unit tests, live Planetary Computer scene `S1D_IW_GRDH_1SDV_20261124T005405_20261124T005430_005602_00ABCA_rtc`, and cloudy-optical fallback. |
+| D03 · Resourcesat-2A LISS-IV (5.8 m) | Evaluated / Blocked without creds | [providers_extra.py](../backend/app/providers_extra.py) documents free Bhoonidhi eligibility & registration requirement (`BHOONIDHI_USER_ID` / `BHOONIDHI_PASSWORD`); returns `blocked` at ₹0 when unconfigured, `no_data`/`blocked` on mock tests. |
+| D04 · EnMAP Hyperspectral (30 m) | Evaluated / Blocked without DLR creds | [providers_extra.py](../backend/app/providers_extra.py) queries live DLR EOC STAC `ENMAP_HSI_L2A`, checks pure unmixed 30 m interior pixel count (`>= 12`), and reports `insufficient_pixels` on small fields or `blocked` when `DLR_EOC_USERNAME`/`DLR_EOC_PASSWORD` are unset. |
+
+25 backend pytest cases, `tsc --noEmit && vite build`, [verify_phase4.py](../verify_phase4.py), [verify_phase3.py](../verify_phase3.py), and [verify_phase2.py](../verify_phase2.py) all passed on 18 December 2026.
 
 ## Phase 3 task board
 

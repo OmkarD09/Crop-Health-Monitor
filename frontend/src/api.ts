@@ -15,6 +15,27 @@ export type AnalysisSource = {
   cloud_cover: number | null
   reason: string | null
 }
+export type AvailableLayer = {
+  layer_key: string
+  source: string
+  label: string
+  native_resolution_m: number
+  image_url: string
+  grid_url: string
+  bounds_wgs84: [[number, number], [number, number]]
+  stats: { min: number | null; max: number | null; mean: number | null; median: number | null; valid_fraction?: number }
+}
+export type SourceEvaluation = {
+  source?: string
+  status: string
+  resolution_m?: number
+  reason?: string
+  note?: string
+  scene_id?: string
+  observed_at?: string
+  pair_note?: string
+  adequacy?: { pure_unmixed_pixels: number; min_required_pixels: number; adequate: boolean }
+}
 export type Analysis = {
   id: string
   farm_id: string
@@ -30,15 +51,17 @@ export type Analysis = {
   field_area_m2: number
   ndvi_stats: { min: number | null; max: number | null; mean: number | null; median: number | null } | null
   sources: AnalysisSource[]
+  sources_status?: Record<string, SourceEvaluation>
   exclusions: Record<string, number> | null
   layers: {
-    visible_url: string
-    ndvi_url: string
-    grid_url: string
+    visible_url: string | null
+    ndvi_url: string | null
+    grid_url: string | null
     bounds_wgs84: [[number, number], [number, number]]
     resolution_m: number
     crs: string
   } | null
+  available_layers?: AvailableLayer[]
   advisory: string | null
   error: string | null
   created_at: string
@@ -46,12 +69,16 @@ export type Analysis = {
   completed_at: string | null
 }
 export type AnalysisGrid = {
+  layer_key?: string
+  source?: string
+  label?: string
   width: number
   height: number
   bounds_wgs84: [[number, number], [number, number]]
   pixel_size_m: number
   crs: string
   ndvi: (number | null)[]
+  values?: (number | null)[]
   status: number[]
   status_labels: Record<string, string>
 }

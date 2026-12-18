@@ -2,7 +2,7 @@
 
 [Team guide](../README.md) · [Claim a task](STATUS.md) · [How to contribute](../CONTRIBUTING.md)
 
-**Phase 3 complete locally.** Accounts, farm storage, boundaries, area calculations and dated Sentinel-2 visible/NDVI comparisons pass local acceptance checks. Phase 1 second-computer setup remains open. Next is Phase 4, expanding satellite indices and radar coverage.
+**Phase 4 optical & radar sources complete locally (with LISS-IV and EnMAP credential-block evaluations documented).** Next is Phase 5, combining compatible observations over time into transparent inspection priority zones.
 
 ## Delivery plan
 
@@ -66,10 +66,10 @@ A single scene shows spatial differences. A claim that the crop declined require
 
 **Requires** the Phase 3 baseline. Each adapter can be developed independently against the same observation contract.
 
-- [ ] **D01 · Optical** — Add NDRE, NDMI, NDWI, EVI and SAVI using the [band definitions](SATELLITES.md). Test reflectance scaling and native 10 m and 20 m inputs.
-- [ ] **D02 · Radar** — Compare Sentinel-1 observations with compatible viewing geometry and polarisation. Report radar change separately from optical vegetation values.
-- [ ] **D03 · Detail** — Check free Resourcesat-2A LISS-IV coverage and import eligible imagery. Record unsupported products and dates.
-- [ ] **D04 · Hyperspectral** — Check EnMAP coverage, band quality and field size. Evaluate whether enough unmixed pixels exist for a spectral comparison.
+- [x] **D01 · Optical** — Add NDRE, NDMI, NDWI, EVI and SAVI using the [band definitions](SATELLITES.md). Test reflectance scaling and native 10 m and 20 m inputs.
+- [x] **D02 · Radar** — Compare Sentinel-1 observations with compatible viewing geometry and polarisation. Report radar change separately from optical vegetation values.
+- [x] **D03 · Detail** — Check free Resourcesat-2A LISS-IV coverage and import eligible imagery. Record unsupported products and dates. *(Checked ISRO Bhoonidhi eligibility/terms: requires registered credentials; explicitly reported as `blocked` at ₹0 when unconfigured.)*
+- [x] **D04 · Hyperspectral** — Check EnMAP coverage, band quality and field size. Evaluate whether enough unmixed pixels exist for a spectral comparison. *(Checked DLR EOC STAC `ENMAP_HSI_L2A` archive & 30 m unmixed-pixel adequacy; COG download explicitly reported as `blocked` without DLR EOC credentials or `insufficient_pixels` on small plots.)*
 
 **Done when** each integrated source has a reproducible success case and a missing-data test. Record any inaccessible source as blocked, with the reason. Continue with working sources and leave unavailable layers clearly labelled. Claim four-source support only after all four pass.
 

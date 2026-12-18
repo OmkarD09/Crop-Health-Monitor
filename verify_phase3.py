@@ -184,6 +184,8 @@ def main():
                     "DB_NAME": name,
                     "DATA_DIR": str(data_dir),
                     "EARTH_SEARCH_STAC_URL": stac_url,
+                    "PLANETARY_COMPUTER_STAC_URL": "http://127.0.0.1:1/unused",
+                    "ENMAP_STAC_URL": "http://127.0.0.1:1/unused",
                 }
                 with open(ROOT / "phase3-browser.log", "w") as log:
                     processes.append(

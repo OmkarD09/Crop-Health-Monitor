@@ -1,4 +1,4 @@
-"""Owner-scoped analysis routes and protected satellite layer delivery (S03)."""
+"""Owner-scoped analysis routes and protected satellite layer delivery (Phases 3 & 4)."""
 from __future__ import annotations
 
 import json
@@ -17,6 +17,18 @@ from app.geospatial import ALGORITHM_VERSION
 from app.models import AnalysisCreate
 
 router = APIRouter(tags=["Analyses"])
+
+LayerKey = Literal[
+    "visible",
+    "ndvi",
+    "ndre",
+    "ndmi",
+    "ndwi",
+    "evi",
+    "savi",
+    "radar_vh_vv",
+    "radar_change",
+]
 
 
 def _owned_analysis(conn, analysis_id: UUID, user: dict[str, Any]) -> dict[str, Any]:
@@ -55,21 +67,92 @@ def _fetch_sources(conn, row: dict[str, Any]) -> list[dict[str, Any]]:
                 "native_resolution_m": o["native_resolution_m"],
                 "crs": o["crs"],
                 "cloud_cover": o["cloud_cover"],
-                "reason": "cloud_or_shadow" if o["role"] == "checked_no_data" else None,
+                "reason": "cloud_or_shadow" if o["role"] == "checked_no_data" else o["role"],
             }
             for o in obs_rows
         ]
     return list((row.get("summary") or {}).get("sources") or [])
 
 
+def _fetch_available_layers(conn, row: dict[str, Any]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    summary = row.get("summary") or {}
+    if row.get("ndvi_layer_path"):
+        items.append(
+            {
+                "layer_key": "ndvi",
+                "source": "sentinel-2",
+                "label": "NDVI · Greenness (10 m)",
+                "native_resolution_m": summary.get("resolution_m", 10.0),
+                "image_url": f"/api/analyses/{row['id']}/layers/ndvi.png",
+                "grid_url": f"/api/analyses/{row['id']}/grid",
+                "bounds_wgs84": summary.get("bounds_wgs84"),
+                "stats": {
+                    "min": row["ndvi_min"],
+                    "max": row["ndvi_max"],
+                    "mean": row["ndvi_mean"],
+                    "median": row["ndvi_median"],
+                    "valid_fraction": round(float(row["coverage_fraction"]), 4),
+                },
+            }
+        )
+
+    extra_rows = conn.execute(
+        """
+        SELECT layer_key, source, label, native_resolution_m, bounds_wgs84, stats
+        FROM analysis_layers
+        WHERE analysis_id = %s
+        ORDER BY CASE layer_key
+            WHEN 'ndre' THEN 1
+            WHEN 'ndmi' THEN 2
+            WHEN 'ndwi' THEN 3
+            WHEN 'evi' THEN 4
+            WHEN 'savi' THEN 5
+            WHEN 'radar_vh_vv' THEN 6
+            WHEN 'radar_change' THEN 7
+            ELSE 9
+        END
+        """,
+        (row["id"],),
+    ).fetchall()
+    for er in extra_rows:
+        items.append(
+            {
+                "layer_key": er["layer_key"],
+                "source": er["source"],
+                "label": er["label"],
+                "native_resolution_m": er["native_resolution_m"],
+                "image_url": f"/api/analyses/{row['id']}/layers/{er['layer_key']}.png",
+                "grid_url": f"/api/analyses/{row['id']}/layers/{er['layer_key']}/grid",
+                "bounds_wgs84": er["bounds_wgs84"],
+                "stats": er["stats"],
+            }
+        )
+    return items
+
+
 def _serialize_analysis(conn, row: dict[str, Any]) -> dict[str, Any]:
     summary = row.get("summary") or {}
+    available_layers = _fetch_available_layers(conn, row) if row["state"] in {"ready", "partial"} else []
+
     layers = None
-    if row["state"] in {"ready", "partial"} and row.get("visible_layer_path") and row.get("ndvi_layer_path"):
+    if row["state"] in {"ready", "partial"} and (row.get("visible_layer_path") or available_layers):
         layers = {
-            "visible_url": f"/api/analyses/{row['id']}/layers/visible.png",
-            "ndvi_url": f"/api/analyses/{row['id']}/layers/ndvi.png",
-            "grid_url": f"/api/analyses/{row['id']}/grid",
+            "visible_url": (
+                f"/api/analyses/{row['id']}/layers/visible.png"
+                if row.get("visible_layer_path")
+                else None
+            ),
+            "ndvi_url": (
+                f"/api/analyses/{row['id']}/layers/ndvi.png"
+                if row.get("ndvi_layer_path")
+                else None
+            ),
+            "grid_url": (
+                f"/api/analyses/{row['id']}/grid"
+                if row.get("inspection_data_path")
+                else (available_layers[0]["grid_url"] if available_layers else None)
+            ),
             "bounds_wgs84": summary.get("bounds_wgs84"),
             "resolution_m": summary.get("resolution_m"),
             "crs": summary.get("crs"),
@@ -99,8 +182,10 @@ def _serialize_analysis(conn, row: dict[str, Any]) -> dict[str, Any]:
         "field_area_m2": row["field_area_m2"],
         "ndvi_stats": ndvi_stats,
         "sources": _fetch_sources(conn, row),
+        "sources_status": row.get("sources_status") or {},
         "exclusions": summary.get("exclusions"),
         "layers": layers,
+        "available_layers": available_layers,
         "advisory": summary.get("advisory"),
         "error": row.get("error_message"),
         "created_at": row["created_at"],
@@ -116,7 +201,7 @@ def create_analysis(
     user: User,
     background_tasks: BackgroundTasks,
 ):
-    """Queue a Sentinel-2 analysis for an owned farm and date window."""
+    """Queue a Sentinel-2 / multi-source analysis for an owned farm and date window."""
     with connect(row_factory=dict_row) as conn:
         farm = owned(conn, farm_id, user)
         if data.season_id is not None:
@@ -152,7 +237,7 @@ def create_analysis(
                 ALGORITHM_VERSION,
                 field_area_m2,
                 field_area_m2,
-                Jsonb({"cloud_cover_max": data.cloud_cover_max}),
+                Jsonb({"cloud_cover_max": data.cloud_cover_max, "include_sources": data.include_sources}),
             ),
         ).fetchone()
         result = _serialize_analysis(conn, row)
@@ -181,17 +266,28 @@ def get_analysis(analysis_id: UUID, user: User):
         return _serialize_analysis(conn, row)
 
 
-@router.get("/api/analyses/{analysis_id}/layers/{layer_name}")
+@router.get("/api/analyses/{analysis_id}/layers/{layer_name}.png")
 def get_analysis_layer(
     analysis_id: UUID,
-    layer_name: Literal["visible.png", "ndvi.png"],
+    layer_name: LayerKey,
     user: User,
 ):
-    """Serve a protected PNG overlay only to the owning farmer."""
+    """Serve any protected PNG overlay (optical or radar) only to the owning farmer."""
     with connect(row_factory=dict_row) as conn:
         row = _owned_analysis(conn, analysis_id, user)
-    column = "visible_layer_path" if layer_name == "visible.png" else "ndvi_layer_path"
-    path = resolve_protected_file(row.get(column))
+        rel_path: str | None = None
+        if layer_name == "visible":
+            rel_path = row.get("visible_layer_path")
+        elif layer_name == "ndvi":
+            rel_path = row.get("ndvi_layer_path")
+        else:
+            layer_row = conn.execute(
+                "SELECT png_path FROM analysis_layers WHERE analysis_id = %s AND layer_key = %s",
+                (analysis_id, layer_name),
+            ).fetchone()
+            rel_path = layer_row["png_path"] if layer_row else None
+
+    path = resolve_protected_file(rel_path)
     if not path:
         raise HTTPException(404, "Layer is not available.")
     return Response(content=path.read_bytes(), media_type="image/png")
@@ -203,6 +299,30 @@ def get_analysis_grid(analysis_id: UUID, user: User):
     with connect(row_factory=dict_row) as conn:
         row = _owned_analysis(conn, analysis_id, user)
     path = resolve_protected_file(row.get("inspection_data_path"))
+    if not path:
+        raise HTTPException(404, "Inspection data is not available.")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@router.get("/api/analyses/{analysis_id}/layers/{layer_name}/grid")
+def get_named_layer_grid(
+    analysis_id: UUID,
+    layer_name: LayerKey,
+    user: User,
+):
+    """Serve inspection grid values for a specific Phase 4 optical or radar layer."""
+    with connect(row_factory=dict_row) as conn:
+        row = _owned_analysis(conn, analysis_id, user)
+        if layer_name == "ndvi":
+            rel_path = row.get("inspection_data_path")
+        else:
+            layer_row = conn.execute(
+                "SELECT grid_path FROM analysis_layers WHERE analysis_id = %s AND layer_key = %s",
+                (analysis_id, layer_name),
+            ).fetchone()
+            rel_path = layer_row["grid_path"] if layer_row else None
+
+    path = resolve_protected_file(rel_path)
     if not path:
         raise HTTPException(404, "Inspection data is not available.")
     return json.loads(path.read_text(encoding="utf-8"))

@@ -218,3 +218,21 @@
   .sat-mode-group button { flex: 1; padding: 8px 6px; }
   .sat-badge { font-size: 11px; padding: 4px 8px; }
 }
+
+/* Phase 4 · Layer selector & multi-source coverage cards */
+.sat-layer-select { margin: 0; display: flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0; }
+.sat-layer-select label { margin: 0; flex: none; }
+.sat-layer-select select { margin-top: 0; min-height: 36px; padding: 6px 10px; font-size: 13px; width: auto; max-width: 100%; min-width: 0; }
+.sat-sources-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 22px; padding-top: 18px; border-top: 1px solid #e6ece1; }
+.sat-source-card { background: #f8faf6; border: 1px solid #e1eadc; border-radius: 11px; padding: 13px 15px; display: grid; gap: 6px; }
+.sat-source-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sat-source-head strong { font-size: 14px; color: #193e30; }
+.sat-source-card p { font-size: 12px; color: #536b5c; line-height: 1.5; }
+.sat-source-card small { font-size: 11px; color: #718476; }
+.sat-status-pill { font-size: 11px; font-weight: 650; padding: 3px 9px; border-radius: 20px; background: #e8efe5; color: #24573d; }
+.sat-status-partial { background: #fbf2d9; color: #755314; }
+.sat-status-no_data, .sat-status-blocked, .sat-status-insufficient_pixels { background: #eef1ef; color: #4e5e54; }
+.sat-status-failed { background: #fbeae4; color: #8c3e26; }
+@media (max-width: 720px) {
+  .sat-sources-grid { grid-template-columns: 1fr; }
+}

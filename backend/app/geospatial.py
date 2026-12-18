@@ -1,7 +1,7 @@
 """Sentinel-2 raster windowing, calibration, masking, NDVI and area reconciliation (S02)."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import struct
 from typing import Any
 import zlib
@@ -44,6 +44,24 @@ SCL_INVALID_CLASSES = {0, 1}
 
 
 @dataclass
+class IndexLayerOutput:
+    """Rendered measurement layer with true native resolution and inspection values."""
+
+    layer_key: str
+    source: str
+    label: str
+    native_resolution_m: float
+    width: int
+    height: int
+    bounds_wgs84: list[list[float]]
+    crs: str
+    stats: dict[str, float | None]
+    png_bytes: bytes
+    grid_values: list[float | None]
+    status_grid: list[int]
+
+
+@dataclass
 class ProcessedScene:
     """Geospatial outputs and area reconciliation for one scene over a field."""
 
@@ -67,6 +85,7 @@ class ProcessedScene:
     ndvi_png: bytes
     ndvi_grid: list[float | None]
     status_grid: list[int]
+    extra_layers: list[IndexLayerOutput] = field(default_factory=list)
 
 
 def calibrate_reflectance(
@@ -97,23 +116,100 @@ def calibrate_reflectance(
     return calibrated, is_nodata
 
 
+def compute_normalized_difference(
+    band_a: np.ndarray,
+    band_b: np.ndarray,
+    valid_mask: np.ndarray | None = None,
+) -> np.ndarray:
+    """Calculate (A - B) / (A + B) with zero-denominator and non-finite masking."""
+    a_f = np.asarray(band_a, dtype=np.float64)
+    b_f = np.asarray(band_b, dtype=np.float64)
+    denom = a_f + b_f
+
+    usable = np.isfinite(a_f) & np.isfinite(b_f) & np.isfinite(denom) & (denom > 0.0)
+    if valid_mask is not None:
+        usable = usable & np.asarray(valid_mask, dtype=bool)
+
+    out = np.full(a_f.shape, np.nan, dtype=np.float64)
+    out[usable] = np.clip((a_f[usable] - b_f[usable]) / denom[usable], -1.0, 1.0)
+    return out
+
+
 def compute_ndvi(
     nir: np.ndarray,
     red: np.ndarray,
     valid_mask: np.ndarray | None = None,
 ) -> np.ndarray:
     """Calculate NDVI = (B8 - B4) / (B8 + B4) with zero-denominator masking."""
+    return compute_normalized_difference(nir, red, valid_mask=valid_mask)
+
+
+def compute_ndre(
+    nir_narrow: np.ndarray,
+    red_edge: np.ndarray,
+    valid_mask: np.ndarray | None = None,
+) -> np.ndarray:
+    """Calculate NDRE = (B8A - B5) / (B8A + B5) using 20 m red-edge and narrow NIR."""
+    return compute_normalized_difference(nir_narrow, red_edge, valid_mask=valid_mask)
+
+
+def compute_ndmi(
+    nir_narrow: np.ndarray,
+    swir1: np.ndarray,
+    valid_mask: np.ndarray | None = None,
+) -> np.ndarray:
+    """Calculate NDMI = (B8A - B11) / (B8A + B11) using 20 m narrow NIR and SWIR1."""
+    return compute_normalized_difference(nir_narrow, swir1, valid_mask=valid_mask)
+
+
+def compute_ndwi(
+    green: np.ndarray,
+    nir: np.ndarray,
+    valid_mask: np.ndarray | None = None,
+) -> np.ndarray:
+    """Calculate open-water NDWI = (B3 - B8) / (B3 + B8) at 10 m."""
+    return compute_normalized_difference(green, nir, valid_mask=valid_mask)
+
+
+def compute_evi(
+    nir: np.ndarray,
+    red: np.ndarray,
+    blue: np.ndarray,
+    valid_mask: np.ndarray | None = None,
+) -> np.ndarray:
+    """Calculate EVI = 2.5 * (B8 - B4) / (B8 + 6*B4 - 7.5*B2 + 1) with denominator masking."""
     nir_f = np.asarray(nir, dtype=np.float64)
     red_f = np.asarray(red, dtype=np.float64)
-    denom = nir_f + red_f
+    blue_f = np.asarray(blue, dtype=np.float64)
+    denom = nir_f + 6.0 * red_f - 7.5 * blue_f + 1.0
 
-    usable = np.isfinite(nir_f) & np.isfinite(red_f) & np.isfinite(denom) & (denom > 0.0)
+    usable = np.isfinite(nir_f) & np.isfinite(red_f) & np.isfinite(blue_f) & (np.abs(denom) > 1e-6)
     if valid_mask is not None:
         usable = usable & np.asarray(valid_mask, dtype=bool)
 
-    ndvi = np.full(nir_f.shape, np.nan, dtype=np.float64)
-    ndvi[usable] = np.clip((nir_f[usable] - red_f[usable]) / denom[usable], -1.0, 1.0)
-    return ndvi
+    out = np.full(nir_f.shape, np.nan, dtype=np.float64)
+    out[usable] = np.clip(2.5 * (nir_f[usable] - red_f[usable]) / denom[usable], -1.0, 1.0)
+    return out
+
+
+def compute_savi(
+    nir: np.ndarray,
+    red: np.ndarray,
+    valid_mask: np.ndarray | None = None,
+    l_factor: float = 0.5,
+) -> np.ndarray:
+    """Calculate SAVI = (1 + L) * (B8 - B4) / (B8 + B4 + L) with L=0.5."""
+    nir_f = np.asarray(nir, dtype=np.float64)
+    red_f = np.asarray(red, dtype=np.float64)
+    denom = nir_f + red_f + l_factor
+
+    usable = np.isfinite(nir_f) & np.isfinite(red_f) & (denom > 0.0)
+    if valid_mask is not None:
+        usable = usable & np.asarray(valid_mask, dtype=bool)
+
+    out = np.full(nir_f.shape, np.nan, dtype=np.float64)
+    out[usable] = np.clip((1.0 + l_factor) * (nir_f[usable] - red_f[usable]) / denom[usable], -1.0, 1.0)
+    return out
 
 
 def compute_pixel_overlap(
@@ -209,35 +305,60 @@ def _render_visible_rgba(
     return rgba
 
 
-def _interpolate_palette(val: np.ndarray) -> np.ndarray:
-    """Map NDVI [-0.2..1.0] to RGB stops matching the UI legend."""
-    stops = np.array([-0.2, 0.0, 0.2, 0.4, 0.6, 0.85], dtype=np.float64)
-    colors = np.array(
-        [
-            [90, 125, 154],   # water / very low
-            [216, 178, 92],   # bare soil
-            [229, 210, 123],  # sparse vegetation
-            [139, 189, 97],   # moderate cover
-            [60, 150, 88],    # healthy green
-            [13, 82, 50],     # dense green cover
-        ],
-        dtype=np.float64,
-    )
+def _interpolate_palette(val: np.ndarray, kind: str = "vegetation") -> np.ndarray:
+    """Map scalar values to RGB stops while keeping missing coverage separate."""
+    if kind == "moisture":
+        stops = np.array([-0.5, -0.1, 0.05, 0.25, 0.55], dtype=np.float64)
+        colors = np.array(
+            [
+                [198, 128, 72],   # dry soil / low moisture
+                [229, 200, 118],  # low-moderate
+                [152, 204, 179],  # moderate moisture
+                [56, 154, 178],   # moist canopy / damp
+                [23, 89, 148],    # open water / high moisture
+            ],
+            dtype=np.float64,
+        )
+    elif kind == "radar":
+        stops = np.array([-18.0, -12.0, -8.0, -4.0, 2.0], dtype=np.float64)
+        colors = np.array(
+            [
+                [46, 54, 92],     # smooth / low backscatter
+                [72, 108, 148],   # low-moderate backscatter
+                [88, 158, 146],   # moderate structure/moisture
+                [214, 176, 86],   # elevated backscatter
+                [196, 84, 62],    # strong backscatter / change
+            ],
+            dtype=np.float64,
+        )
+    else:
+        stops = np.array([-0.2, 0.0, 0.2, 0.4, 0.6, 0.85], dtype=np.float64)
+        colors = np.array(
+            [
+                [90, 125, 154],   # water / very low
+                [216, 178, 92],   # bare soil
+                [229, 210, 123],  # sparse vegetation
+                [139, 189, 97],   # moderate cover
+                [60, 150, 88],    # healthy green
+                [13, 82, 50],     # dense green cover
+            ],
+            dtype=np.float64,
+        )
     out = np.zeros(val.shape + (3,), dtype=np.uint8)
     for c in range(3):
         out[..., c] = np.interp(val, stops, colors[:, c]).clip(0, 255).astype(np.uint8)
     return out
 
 
-def _render_ndvi_rgba(ndvi: np.ndarray, status: np.ndarray) -> np.ndarray:
-    """Render NDVI colour map; masked pixels stay neutral grey and never appear healthy green."""
+def render_scalar_rgba(values: np.ndarray, status: np.ndarray, palette: str = "vegetation") -> np.ndarray:
+    """Render any scalar raster layer; masked pixels stay neutral grey and never appear healthy."""
     height, width = status.shape
     rgba = np.zeros((height, width, 4), dtype=np.uint8)
     inside = status != STATUS_OUTSIDE
-    valid = (status == STATUS_VALID) & np.isfinite(ndvi)
+    valid = (status == STATUS_VALID) & np.isfinite(values)
 
     if np.any(valid):
-        rgba[valid, :3] = _interpolate_palette(ndvi[valid])
+        rgba[valid, :3] = _interpolate_palette(values[valid], kind=palette)
         rgba[valid, 3] = 255
 
     unknown_inside = inside & ~valid
@@ -245,6 +366,83 @@ def _render_ndvi_rgba(ndvi: np.ndarray, status: np.ndarray) -> np.ndarray:
         rgba[unknown_inside, :3] = np.array([150, 163, 155], dtype=np.uint8)
         rgba[unknown_inside, 3] = 235
     return rgba
+
+
+def _render_ndvi_rgba(ndvi: np.ndarray, status: np.ndarray) -> np.ndarray:
+    return render_scalar_rgba(ndvi, status, palette="vegetation")
+
+
+def grid_bounds_wgs84(
+    dst_crs: rasterio.CRS,
+    dst_transform: rasterio.Affine,
+    dst_width: int,
+    dst_height: int,
+) -> list[list[float]]:
+    """Compute Leaflet [[south, west], [north, east]] bounds for a grid."""
+    to_wgs84 = Transformer.from_crs(dst_crs, "EPSG:4326", always_xy=True)
+    x_left, y_top = dst_transform.c, dst_transform.f
+    x_right = x_left + dst_width * dst_transform.a
+    y_bottom = y_top + dst_height * dst_transform.e
+    lons, lats = to_wgs84.transform(
+        [x_left, x_right, x_right, x_left],
+        [y_top, y_top, y_bottom, y_bottom],
+    )
+    return [[float(min(lats)), float(min(lons))], [float(max(lats)), float(max(lons))]]
+
+
+def summarize_grid(values: np.ndarray, valid_mask: np.ndarray) -> dict[str, float | None]:
+    """Compute summary statistics strictly over unmasked valid pixels."""
+    valid_vals = values[valid_mask & np.isfinite(values)]
+    if valid_vals.size == 0:
+        return {"min": None, "max": None, "mean": None, "median": None}
+    return {
+        "min": round(float(np.min(valid_vals)), 4),
+        "max": round(float(np.max(valid_vals)), 4),
+        "mean": round(float(np.mean(valid_vals)), 4),
+        "median": round(float(np.median(valid_vals)), 4),
+    }
+
+
+def build_index_layer(
+    *,
+    layer_key: str,
+    source: str,
+    label: str,
+    values: np.ndarray,
+    status: np.ndarray,
+    overlap: np.ndarray,
+    native_resolution_m: float,
+    bounds_wgs84: list[list[float]],
+    crs: str,
+    palette: str,
+) -> IndexLayerOutput:
+    """Package a computed scalar grid into PNG bytes, stats and inspection values."""
+    local_status = status.copy()
+    local_valid = local_status == STATUS_VALID
+    local_status[local_valid & ~np.isfinite(values)] = STATUS_INVALID
+    local_valid = local_status == STATUS_VALID
+
+    total_ov = float(np.sum(overlap))
+    valid_ov = float(np.sum(overlap[local_valid]))
+    valid_fraction = round(float(np.clip(valid_ov / total_ov, 0.0, 1.0)), 4) if total_ov > 0 else 0.0
+
+    stats = summarize_grid(values, local_valid)
+    stats["valid_fraction"] = valid_fraction
+
+    return IndexLayerOutput(
+        layer_key=layer_key,
+        source=source,
+        label=label,
+        native_resolution_m=native_resolution_m,
+        width=int(values.shape[1]),
+        height=int(values.shape[0]),
+        bounds_wgs84=bounds_wgs84,
+        crs=crs,
+        stats=stats,
+        png_bytes=encode_rgba_png(render_scalar_rgba(values, local_status, palette=palette)),
+        grid_values=[round(float(v), 4) if np.isfinite(v) else None for v in values.ravel()],
+        status_grid=[int(s) for s in local_status.ravel()],
+    )
 
 
 def _read_band_on_grid(
@@ -404,26 +602,13 @@ def process_scene_for_farm(
         else 0.0
     )
 
-    valid_ndvi = ndvi[valid_mask]
-    if valid_ndvi.size > 0:
-        ndvi_min = round(float(np.min(valid_ndvi)), 4)
-        ndvi_max = round(float(np.max(valid_ndvi)), 4)
-        ndvi_mean = round(float(np.mean(valid_ndvi)), 4)
-        ndvi_median = round(float(np.median(valid_ndvi)), 4)
-    else:
-        ndvi_min = ndvi_max = ndvi_mean = ndvi_median = None
+    stats_10m = summarize_grid(ndvi, valid_mask)
+    ndvi_min = stats_10m["min"]
+    ndvi_max = stats_10m["max"]
+    ndvi_mean = stats_10m["mean"]
+    ndvi_median = stats_10m["median"]
 
-    to_wgs84 = Transformer.from_crs(dst_crs, "EPSG:4326", always_xy=True)
-    x_left, y_top = dst_transform.c, dst_transform.f
-    x_right = x_left + dst_width * dst_transform.a
-    y_bottom = y_top + dst_height * dst_transform.e
-    corners_x = [x_left, x_right, x_right, x_left]
-    corners_y = [y_top, y_top, y_bottom, y_bottom]
-    lons, lats = to_wgs84.transform(corners_x, corners_y)
-    bounds_wgs84 = [
-        [float(min(lats)), float(min(lons))],
-        [float(max(lats)), float(max(lons))],
-    ]
+    bounds_wgs84 = grid_bounds_wgs84(dst_crs, dst_transform, dst_width, dst_height)
 
     visible_png = encode_rgba_png(_render_visible_rgba(red, green, blue, status))
     ndvi_png = encode_rgba_png(_render_ndvi_rgba(ndvi, status))
@@ -442,12 +627,50 @@ def process_scene_for_farm(
         "outside_pixels": int(np.sum(status == STATUS_OUTSIDE)),
     }
 
+    # D01 extra optical indices at native 10 m and native 20 m resolutions.
+    extra_layers: list[IndexLayerOutput] = []
+    res_10m = float(abs(dst_transform.a))
+    crs_str = dst_crs.to_string()
+    # Recompute 10 m base validity without zero-(nir+red) bias for other 10 m formulas.
+    status_10m_base = np.full((dst_height, dst_width), STATUS_OUTSIDE, dtype=np.int32)
+    status_10m_base[inside] = STATUS_VALID
+    status_10m_base[inside & (band_invalid | scl_invalid)] = STATUS_INVALID
+    status_10m_base[inside & scl_snow] = STATUS_SNOW
+    status_10m_base[inside & scl_shadow] = STATUS_SHADOW
+    status_10m_base[inside & scl_cloud] = STATUS_CLOUD
+    valid_10m_base = status_10m_base == STATUS_VALID
+
+    for key, label, arr, pal in [
+        ("ndwi", "NDWI · Water (10 m)", compute_ndwi(green, nir, valid_mask=valid_10m_base), "moisture"),
+        ("evi", "EVI · Dense canopy (10 m)", compute_evi(nir, red, blue, valid_mask=valid_10m_base), "vegetation"),
+        ("savi", "SAVI · Soil-adjusted (10 m)", compute_savi(nir, red, valid_mask=valid_10m_base), "vegetation"),
+    ]:
+        extra_layers.append(
+            build_index_layer(
+                layer_key=key,
+                source="sentinel-2",
+                label=label,
+                values=arr,
+                status=status_10m_base,
+                overlap=overlap,
+                native_resolution_m=res_10m,
+                bounds_wgs84=bounds_wgs84,
+                crs=crs_str,
+                palette=pal,
+            )
+        )
+
+    if {"rededge1", "nir08", "swir16"}.issubset(scene.assets):
+        extra_layers.extend(
+            _compute_20m_indices(scene, farm_wgs84)
+        )
+
     return ProcessedScene(
         width=dst_width,
         height=dst_height,
         bounds_wgs84=bounds_wgs84,
-        pixel_size_m=float(abs(dst_transform.a)),
-        crs=dst_crs.to_string(),
+        pixel_size_m=res_10m,
+        crs=crs_str,
         coverage_fraction=coverage_fraction,
         valid_area_m2=valid_area_m2,
         unknown_area_m2=unknown_area_m2,
@@ -463,4 +686,105 @@ def process_scene_for_farm(
         ndvi_png=ndvi_png,
         ndvi_grid=ndvi_grid,
         status_grid=status_grid,
+        extra_layers=extra_layers,
     )
+
+
+def _compute_20m_indices(scene: SceneCandidate, farm_wgs84: shapely.Geometry) -> list[IndexLayerOutput]:
+    """Compute NDRE and NDMI on their true native 20 m grid without upsampling."""
+    nir08_asset = scene.assets["nir08"]
+    try:
+        with rasterio.open(nir08_asset.href) as ref20:
+            if ref20.crs is None:
+                return []
+            dst_crs = ref20.crs
+            to_utm = Transformer.from_crs("EPSG:4326", dst_crs, always_xy=True)
+            farm_proj = shapely.transform(
+                farm_wgs84, lambda xy: np.column_stack(to_utm.transform(xy[:, 0], xy[:, 1]))
+            )
+            minx, miny, maxx, maxy = farm_proj.bounds
+            pad = max(abs(ref20.transform.a), abs(ref20.transform.e))
+            raw_win = from_bounds(minx - pad, miny - pad, maxx + pad, maxy + pad, transform=ref20.transform)
+            col_off = max(0, int(np.floor(raw_win.col_off)))
+            row_off = max(0, int(np.floor(raw_win.row_off)))
+            col_end = min(ref20.width, int(np.ceil(raw_win.col_off + raw_win.width)))
+            row_end = min(ref20.height, int(np.ceil(raw_win.row_off + raw_win.height)))
+            if col_end <= col_off or row_end <= row_off:
+                return []
+            w20, h20 = col_end - col_off, row_end - row_off
+            win20 = Window(col_off, row_off, w20, h20)
+            t20 = window_transform(win20, ref20.transform)
+            nir08_raw = ref20.read(1, window=win20)
+            nir08_scales, nir08_offsets = ref20.scales, ref20.offsets
+            nir08_nodata = ref20.nodata if ref20.nodata is not None else nir08_asset.nodata
+
+        re1_raw, re1_scales, re1_offsets, re1_nodata = _read_band_on_grid(
+            scene.assets["rededge1"], dst_crs, t20, w20, h20, Resampling.bilinear
+        )
+        swir_raw, swir_scales, swir_offsets, swir_nodata = _read_band_on_grid(
+            scene.assets["swir16"], dst_crs, t20, w20, h20, Resampling.bilinear
+        )
+        scl_raw, _, _, scl_nodata = _read_band_on_grid(
+            scene.assets["scl"], dst_crs, t20, w20, h20, Resampling.nearest
+        )
+    except Exception:
+        return []
+
+    nir08, nir08_bad = calibrate_reflectance(
+        nir08_raw, nir08_asset.scale, nir08_asset.offset, nir08_nodata, nir08_scales, nir08_offsets
+    )
+    re1, re1_bad = calibrate_reflectance(
+        re1_raw, scene.assets["rededge1"].scale, scene.assets["rededge1"].offset, re1_nodata, re1_scales, re1_offsets
+    )
+    swir, swir_bad = calibrate_reflectance(
+        swir_raw, scene.assets["swir16"].scale, scene.assets["swir16"].offset, swir_nodata, swir_scales, swir_offsets
+    )
+
+    overlap20 = compute_pixel_overlap(farm_proj, t20, w20, h20)
+    inside20 = overlap20 > 0.0
+    if not np.any(inside20):
+        return []
+
+    scl = scl_raw.astype(np.int32)
+    scl_invalid = np.isin(scl, list(SCL_INVALID_CLASSES))
+    if scl_nodata is not None:
+        scl_invalid = scl_invalid | (scl == int(scl_nodata))
+
+    status20 = np.full((h20, w20), STATUS_OUTSIDE, dtype=np.int32)
+    status20[inside20] = STATUS_VALID
+    status20[inside20 & (nir08_bad | re1_bad | swir_bad | scl_invalid)] = STATUS_INVALID
+    status20[inside20 & np.isin(scl, list(SCL_SNOW_CLASSES))] = STATUS_SNOW
+    status20[inside20 & np.isin(scl, list(SCL_SHADOW_CLASSES))] = STATUS_SHADOW
+    status20[inside20 & np.isin(scl, list(SCL_CLOUD_CLASSES))] = STATUS_CLOUD
+
+    valid20 = status20 == STATUS_VALID
+    bounds20 = grid_bounds_wgs84(dst_crs, t20, w20, h20)
+    res20 = float(abs(t20.a))
+    crs_str = dst_crs.to_string()
+
+    return [
+        build_index_layer(
+            layer_key="ndre",
+            source="sentinel-2",
+            label="NDRE · Chlorophyll (20 m)",
+            values=compute_ndre(nir08, re1, valid_mask=valid20),
+            status=status20,
+            overlap=overlap20,
+            native_resolution_m=res20,
+            bounds_wgs84=bounds20,
+            crs=crs_str,
+            palette="vegetation",
+        ),
+        build_index_layer(
+            layer_key="ndmi",
+            source="sentinel-2",
+            label="NDMI · Moisture (20 m)",
+            values=compute_ndmi(nir08, swir, valid_mask=valid20),
+            status=status20,
+            overlap=overlap20,
+            native_resolution_m=res20,
+            bounds_wgs84=bounds20,
+            crs=crs_str,
+            palette="moisture",
+        ),
+    ]

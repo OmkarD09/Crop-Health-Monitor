@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { Eye, Layers, RefreshCw, Satellite, Search } from 'lucide-react'
-import { api, acres, hectares, type Analysis, type AnalysisGrid, type Farm, type Version } from './api'
+import { api, acres, hectares, type Analysis, type AnalysisGrid, type AvailableLayer, type Farm, type SourceEvaluation, type Version } from './api'
 
 type ViewMode = 'visible' | 'compare' | 'inspect'
 
 type SelectedSpot = {
   row: number
   col: number
-  ndvi: number | null
+  value: number | null
   status: number
   label: string
 }
@@ -16,28 +16,76 @@ type SelectedSpot = {
 const STATUS_VALID = 1
 const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))
 
-function describeNdvi(value: number): { label: string; detail: string } {
+const SOURCE_TITLES: Record<string, string> = {
+  'sentinel-2': 'Sentinel-2 Optical (10 m / 20 m)',
+  'sentinel-1': 'Sentinel-1 Radar (10 m)',
+  'resourcesat-2a-liss4': 'Resourcesat-2A LISS-IV (5.8 m)',
+  'enmap': 'EnMAP Hyperspectral (30 m)',
+}
+
+const STATUS_TEXT: Record<string, string> = {
+  ready: 'Available',
+  partial: 'Partial coverage',
+  no_data: 'No usable data',
+  blocked: 'Blocked',
+  insufficient_pixels: 'Too small for 30 m',
+  failed: 'Unavailable',
+}
+
+function describeReading(value: number, layerKey: string): { label: string; detail: string; unit: string } {
+  if (layerKey.startsWith('radar')) {
+    return {
+      label: layerKey === 'radar_change' ? 'Radar change (ΔVH)' : 'Radar VH/VV ratio',
+      detail: 'Radar backscatter reflects soil moisture, surface roughness and crop structure separately from optical greenness.',
+      unit: ' dB',
+    }
+  }
+  if (layerKey === 'ndwi' || layerKey === 'ndmi') {
+    if (value >= 0.25) {
+      return {
+        label: layerKey === 'ndwi' ? 'High surface water signal' : 'High canopy moisture',
+        detail: 'Strong moisture or open-water reflectance. Check drainage and soil conditions in person.',
+        unit: '',
+      }
+    }
+    if (value >= 0.0) {
+      return {
+        label: 'Moderate moisture signal',
+        detail: 'Intermediate water/moisture index. Compare against nearby healthy rows.',
+        unit: '',
+      }
+    }
+    return {
+      label: 'Dry / low moisture signal',
+      detail: 'Low moisture or bare soil reflectance. Confirm soil moisture on foot.',
+      unit: '',
+    }
+  }
   if (value >= 0.6) {
     return {
       label: 'Dense green cover',
       detail: 'Strong leafy vegetation signal. Compare with nearby rows if a patch looks different.',
+      unit: '',
     }
   }
   if (value >= 0.3) {
     return {
       label: 'Moderate greenness',
       detail: 'Active crop or mixed canopy cover. Check spacing, moisture or growth stage on foot.',
+      unit: '',
     }
   }
   if (value >= 0.0) {
     return {
       label: 'Sparse cover or soil',
       detail: 'Thin canopy, bare soil or early growth. Inspect seedlings, soil moisture and edges.',
+      unit: '',
     }
   }
   return {
     label: 'Very low greenness',
     detail: 'Standing water, wet dark soil or non-vegetated surface.',
+    unit: '',
   }
 }
 
@@ -58,6 +106,7 @@ function formatDate(iso: string | null | undefined): string {
 
 function SatelliteStage({
   analysis,
+  activeLayer,
   boundary,
   grid,
   mode,
@@ -65,6 +114,7 @@ function SatelliteStage({
   onSelectSpot,
 }: {
   analysis: Analysis
+  activeLayer: AvailableLayer | null
   boundary: [number, number][]
   grid: AnalysisGrid | null
   mode: ViewMode
@@ -76,6 +126,7 @@ function SatelliteStage({
   const splitRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const ndviImgRef = useRef<HTMLImageElement | null>(null)
+  const overlayLayerRef = useRef<L.ImageOverlay | null>(null)
   const pinRef = useRef<L.CircleMarker | null>(null)
 
   const [fraction, setFraction] = useState(0.5)
@@ -116,9 +167,10 @@ function SatelliteStage({
 
   useEffect(() => {
     const layers = analysis.layers
-    if (!mapHostRef.current || !layers?.bounds_wgs84) return
+    const overlayBoundsRaw = activeLayer?.bounds_wgs84 || layers?.bounds_wgs84
+    if (!mapHostRef.current || !overlayBoundsRaw) return
 
-    const bounds = L.latLngBounds(layers.bounds_wgs84[0], layers.bounds_wgs84[1])
+    const bounds = L.latLngBounds(overlayBoundsRaw[0], overlayBoundsRaw[1])
     const m = L.map(mapHostRef.current, {
       scrollWheelZoom: false,
       doubleClickZoom: false,
@@ -142,24 +194,30 @@ function SatelliteStage({
     outlinePane.style.zIndex = '430'
     outlinePane.style.pointerEvents = 'none'
 
-    const visibleOverlay = L.imageOverlay(layers.visible_url, bounds, {
-      pane: 'satVisiblePane',
-      className: 'sat-pixel-layer',
-      interactive: false,
-    }).addTo(m)
+    if (layers?.visible_url && layers.bounds_wgs84) {
+      const visBounds = L.latLngBounds(layers.bounds_wgs84[0], layers.bounds_wgs84[1])
+      const visibleOverlay = L.imageOverlay(layers.visible_url, visBounds, {
+        pane: 'satVisiblePane',
+        className: 'sat-pixel-layer',
+        interactive: false,
+      }).addTo(m)
+      visibleOverlay.on('load', syncClip)
+    }
 
-    const ndviOverlay = L.imageOverlay(layers.ndvi_url, bounds, {
-      pane: 'satNdviPane',
-      className: 'sat-pixel-layer',
-      interactive: false,
-    }).addTo(m)
-
-    ndviOverlay.on('load', () => {
+    const overlayUrl = activeLayer?.image_url || layers?.ndvi_url
+    if (overlayUrl) {
+      const ndviOverlay = L.imageOverlay(overlayUrl, bounds, {
+        pane: 'satNdviPane',
+        className: 'sat-pixel-layer',
+        interactive: false,
+      }).addTo(m)
+      overlayLayerRef.current = ndviOverlay
+      ndviOverlay.on('load', () => {
+        ndviImgRef.current = ndviOverlay.getElement() || null
+        syncClip()
+      })
       ndviImgRef.current = ndviOverlay.getElement() || null
-      syncClip()
-    })
-    visibleOverlay.on('load', syncClip)
-    ndviImgRef.current = ndviOverlay.getElement() || null
+    }
 
     if (boundary.length >= 3) {
       L.polygon(
@@ -192,10 +250,11 @@ function SatelliteStage({
       observer.disconnect()
       m.remove()
       mapRef.current = null
+      overlayLayerRef.current = null
       ndviImgRef.current = null
       pinRef.current = null
     }
-  }, [analysis.id, analysis.layers, boundary, syncClip])
+  }, [analysis.id, analysis.layers, activeLayer?.layer_key, boundary, syncClip])
 
   useEffect(() => {
     syncClip()
@@ -300,8 +359,14 @@ function SatelliteStage({
             onLostPointerCapture={() => setDragging(false)}
           />
         )}
-        {mode !== 'inspect' && <span className="sat-badge sat-badge-left">Visible (natural colour)</span>}
-        {mode !== 'visible' && <span className="sat-badge sat-badge-right">Greenness (NDVI)</span>}
+        {mode !== 'inspect' && analysis.layers?.visible_url && (
+          <span className="sat-badge sat-badge-left">Visible (natural colour)</span>
+        )}
+        {mode !== 'visible' && (
+          <span className="sat-badge sat-badge-right">
+            {activeLayer?.label || 'Greenness (NDVI)'}
+          </span>
+        )}
       </div>
       <div className="map-tools">
         <button type="button" className="secondary" onClick={resetFit}>
@@ -340,11 +405,43 @@ export default function SatelliteAnalysis({
 
   const [analyses, setAnalyses] = useState<Analysis[]>([])
   const [active, setActive] = useState<Analysis | null>(null)
+  const [selectedLayerKey, setSelectedLayerKey] = useState<string>('ndvi')
   const [grid, setGrid] = useState<AnalysisGrid | null>(null)
   const [spot, setSpot] = useState<SelectedSpot | null>(null)
   const [mode, setMode] = useState<ViewMode>('compare')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+
+  const availableLayers = useMemo<AvailableLayer[]>(() => {
+    if (!active) return []
+    if (active.available_layers?.length) return active.available_layers
+    if (active.layers?.ndvi_url && active.layers?.grid_url) {
+      return [
+        {
+          layer_key: 'ndvi',
+          source: 'sentinel-2',
+          label: 'NDVI · Greenness (10 m)',
+          native_resolution_m: active.layers.resolution_m,
+          image_url: active.layers.ndvi_url,
+          grid_url: active.layers.grid_url,
+          bounds_wgs84: active.layers.bounds_wgs84,
+          stats: active.ndvi_stats || { min: null, max: null, mean: null, median: null },
+        },
+      ]
+    }
+    return []
+  }, [active])
+
+  const activeLayer = useMemo(
+    () => availableLayers.find(l => l.layer_key === selectedLayerKey) || availableLayers[0] || null,
+    [availableLayers, selectedLayerKey]
+  )
+
+  useEffect(() => {
+    if (active?.layers && !active.layers.visible_url && mode !== 'inspect') {
+      setMode('inspect')
+    }
+  }, [active?.id, active?.layers, mode])
 
   const loadList = useCallback(async () => {
     try {
@@ -379,18 +476,20 @@ export default function SatelliteAnalysis({
     return () => window.clearInterval(timer)
   }, [active?.id, active?.state])
 
-  // Fetch inspection grid once layers are ready.
+  // Fetch inspection grid for the selected layer once ready.
   useEffect(() => {
-    if (!active?.layers?.grid_url) {
-      setGrid(null)
-      setSpot(null)
+    const gridUrl = activeLayer?.grid_url || active?.layers?.grid_url
+    setGrid(null)
+    setSpot(null)
+    if (!gridUrl) {
       return
     }
     let cancelled = false
-    api<AnalysisGrid>(active.layers.grid_url.replace(/^\/api/, ''))
+    api<AnalysisGrid>(gridUrl.replace(/^\/api/, ''))
       .then(g => {
         if (cancelled) return
         setGrid(g)
+        const vals = g.values || g.ndvi
         const firstValid = g.status.findIndex(s => s === STATUS_VALID)
         const idx = firstValid >= 0 ? firstValid : g.status.findIndex(s => s !== 0)
         if (idx >= 0) {
@@ -399,7 +498,7 @@ export default function SatelliteAnalysis({
           setSpot({
             row,
             col,
-            ndvi: g.ndvi[idx],
+            value: vals[idx],
             status: g.status[idx],
             label: g.status_labels[String(g.status[idx])] || 'Observation',
           })
@@ -411,7 +510,7 @@ export default function SatelliteAnalysis({
     return () => {
       cancelled = true
     }
-  }, [active?.id, active?.layers?.grid_url])
+  }, [active?.id, activeLayer?.grid_url, active?.layers?.grid_url])
 
   function handleSeasonChange(nextSeasonId: string) {
     setSeasonId(nextSeasonId)
@@ -443,10 +542,11 @@ export default function SatelliteAnalysis({
     if (!grid) return
     const idx = row * grid.width + col
     const st = grid.status[idx]
+    const vals = grid.values || grid.ndvi
     setSpot({
       row,
       col,
-      ndvi: grid.ndvi[idx],
+      value: vals[idx],
       status: st,
       label: grid.status_labels[String(st)] || 'Unknown',
     })
@@ -454,10 +554,11 @@ export default function SatelliteAnalysis({
 
   function jumpToExtreme(kind: 'min' | 'max') {
     if (!grid) return
+    const vals = grid.values || grid.ndvi
     let bestIdx = -1
     let bestVal = kind === 'min' ? Infinity : -Infinity
-    for (let i = 0; i < grid.ndvi.length; i++) {
-      const v = grid.ndvi[i]
+    for (let i = 0; i < vals.length; i++) {
+      const v = vals[i]
       if (grid.status[i] !== STATUS_VALID || v === null) continue
       if ((kind === 'min' && v < bestVal) || (kind === 'max' && v > bestVal)) {
         bestVal = v
@@ -476,10 +577,19 @@ export default function SatelliteAnalysis({
     return (match?.boundary || farm.boundary).coordinates[0].slice(0, -1)
   }, [active?.boundary_version, farm.boundary, farm.boundary_version, versions])
 
-  const primarySource = active?.sources?.[0]
+  const currentLayerKey = activeLayer?.layer_key || 'ndvi'
+  const currentSourceKind = activeLayer?.source || 'sentinel-2'
+  const primarySource =
+    active?.sources?.find(s =>
+      currentSourceKind === 'sentinel-1'
+        ? s.product === 'sentinel-1-rtc'
+        : s.product === 'sentinel-2-l2a'
+    ) || active?.sources?.[0]
   const usablePct = active ? Math.round(active.coverage_fraction * 100) : 0
   const unknownPct = 100 - usablePct
-  const spotMeta = spot?.status === STATUS_VALID && spot.ndvi !== null ? describeNdvi(spot.ndvi) : null
+  const spotMeta = spot?.status === STATUS_VALID && spot.value !== null ? describeReading(spot.value, currentLayerKey) : null
+  const layerStats = activeLayer?.stats || active?.ndvi_stats
+  const sourceEntries = Object.entries(active?.sources_status || {}) as [string, SourceEvaluation][]
 
   return (
     <section className="panel sat-section" aria-labelledby="sat-heading">
@@ -611,8 +721,9 @@ export default function SatelliteAnalysis({
               <span className="eyebrow">ACQUISITION DATE</span>
               <strong>{formatDate(primarySource?.observed_at)}</strong>
               <small>
-                {primarySource?.provider || 'earth-search'} · Sentinel-2 L2A ·{' '}
-                {active.layers.resolution_m} m
+                {primarySource?.provider || (currentSourceKind === 'sentinel-1' ? 'planetary-computer' : 'earth-search')} ·{' '}
+                {currentSourceKind === 'sentinel-1' ? 'Sentinel-1 RTC' : 'Sentinel-2 L2A'} ·{' '}
+                {activeLayer?.native_resolution_m || active.layers.resolution_m} m
               </small>
             </div>
             <div>
@@ -626,16 +737,17 @@ export default function SatelliteAnalysis({
               </small>
             </div>
             <div>
-              <span className="eyebrow">GREENNESS (NDVI)</span>
+              <span className="eyebrow">{currentLayerKey.startsWith('radar') ? 'RADAR SIGNAL' : 'MEASUREMENT'}</span>
               <strong>
-                {active.ndvi_stats?.median != null
-                  ? `${active.ndvi_stats.median.toFixed(2)} median`
+                {layerStats?.median != null
+                  ? `${layerStats.median.toFixed(2)}${currentLayerKey.startsWith('radar') ? ' dB' : ''} median`
                   : '—'}
               </strong>
               <small>
+                {activeLayer ? `${activeLayer.label} · ` : ''}
                 Range{' '}
-                {active.ndvi_stats?.min != null && active.ndvi_stats?.max != null
-                  ? `${active.ndvi_stats.min.toFixed(2)} to ${active.ndvi_stats.max.toFixed(2)}`
+                {layerStats?.min != null && layerStats?.max != null
+                  ? `${layerStats.min.toFixed(2)} to ${layerStats.max.toFixed(2)}`
                   : '—'}
               </small>
             </div>
@@ -645,20 +757,24 @@ export default function SatelliteAnalysis({
             <div>
               <div className="sat-toolbar">
                 <div className="sat-mode-group" role="group" aria-label="Satellite map view">
-                  <button
-                    type="button"
-                    aria-pressed={mode === 'visible'}
-                    onClick={() => setMode('visible')}
-                  >
-                    <Eye size={15} /> Visible
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={mode === 'compare'}
-                    onClick={() => setMode('compare')}
-                  >
-                    <Layers size={15} /> Compare
-                  </button>
+                  {active.layers?.visible_url && (
+                    <>
+                      <button
+                        type="button"
+                        aria-pressed={mode === 'visible'}
+                        onClick={() => setMode('visible')}
+                      >
+                        <Eye size={15} /> Visible
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={mode === 'compare'}
+                        onClick={() => setMode('compare')}
+                      >
+                        <Layers size={15} /> Compare
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     aria-pressed={mode === 'inspect'}
@@ -667,6 +783,22 @@ export default function SatelliteAnalysis({
                     <Search size={15} /> Inspect
                   </button>
                 </div>
+                {availableLayers.length > 1 && (
+                  <div className="sat-layer-select">
+                    <label htmlFor="sat-layer-select">Layer</label>
+                    <select
+                      id="sat-layer-select"
+                      value={currentLayerKey}
+                      onChange={e => setSelectedLayerKey(e.target.value)}
+                    >
+                      {availableLayers.map(layer => (
+                        <option key={layer.layer_key} value={layer.layer_key}>
+                          {layer.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 {grid && (
                   <div className="sat-jumps">
                     <button
@@ -689,6 +821,7 @@ export default function SatelliteAnalysis({
 
               <SatelliteStage
                 analysis={active}
+                activeLayer={activeLayer}
                 boundary={analysedBoundary}
                 grid={grid}
                 mode={mode}
@@ -697,21 +830,31 @@ export default function SatelliteAnalysis({
               />
 
               <div className="sat-legend" aria-label="Greenness and coverage legend">
-                <span>
-                  <i style={{ background: '#0d5232' }} /> Dense green (&gt; 0.6)
-                </span>
-                <span>
-                  <i style={{ background: '#3c9658' }} /> Moderate (0.3–0.6)
-                </span>
-                <span>
-                  <i style={{ background: '#d8b25c' }} /> Sparse / soil (0.0–0.3)
-                </span>
-                <span>
-                  <i style={{ background: '#5a7d9a' }} /> Very low / water (&lt; 0.0)
-                </span>
-                <span>
-                  <i style={{ background: '#96a39b' }} /> Cloud / unknown (excluded)
-                </span>
+                {currentLayerKey.startsWith('radar') ? (
+                  <>
+                    <span><i style={{ background: '#2e365c' }} /> Low backscatter</span>
+                    <span><i style={{ background: '#589e92' }} /> Moderate structure</span>
+                    <span><i style={{ background: '#d6b056' }} /> Elevated backscatter</span>
+                    <span><i style={{ background: '#c4543e' }} /> Strong / change</span>
+                    <span><i style={{ background: '#96a39b' }} /> Invalid / outside</span>
+                  </>
+                ) : currentLayerKey === 'ndwi' || currentLayerKey === 'ndmi' ? (
+                  <>
+                    <span><i style={{ background: '#175994' }} /> High moisture / water</span>
+                    <span><i style={{ background: '#389ab2' }} /> Moist canopy</span>
+                    <span><i style={{ background: '#98ccb3' }} /> Moderate</span>
+                    <span><i style={{ background: '#c68048' }} /> Dry / bare soil</span>
+                    <span><i style={{ background: '#96a39b' }} /> Cloud / unknown (excluded)</span>
+                  </>
+                ) : (
+                  <>
+                    <span><i style={{ background: '#0d5232' }} /> Dense green (&gt; 0.6)</span>
+                    <span><i style={{ background: '#3c9658' }} /> Moderate (0.3–0.6)</span>
+                    <span><i style={{ background: '#d8b25c' }} /> Sparse / soil (0.0–0.3)</span>
+                    <span><i style={{ background: '#5a7d9a' }} /> Very low / water (&lt; 0.0)</span>
+                    <span><i style={{ background: '#96a39b' }} /> Cloud / unknown (excluded)</span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -719,16 +862,17 @@ export default function SatelliteAnalysis({
               <h3>Selected spot</h3>
               {!spot ? (
                 <p className="hint">Click or tap inside the field outline to read a pixel.</p>
-              ) : spotMeta && spot.ndvi !== null ? (
+              ) : spotMeta && spot.value !== null ? (
                 <div className="sat-spot-card">
                   <div className="sat-spot-head">
-                    <strong>{spot.ndvi.toFixed(2)}</strong>
+                    <strong>{spot.value.toFixed(2)}{spotMeta.unit}</strong>
                     <span>{spotMeta.label}</span>
                   </div>
                   <p>{spotMeta.detail}</p>
-                  {active.ndvi_stats?.median != null && (
+                  {layerStats?.median != null && (
                     <small>
-                      Field median is {active.ndvi_stats.median.toFixed(2)} (row {spot.row + 1}, col{' '}
+                      Layer median is {layerStats.median.toFixed(2)}{spotMeta.unit} · native{' '}
+                      {activeLayer?.native_resolution_m || 10} m (row {spot.row + 1}, col{' '}
                       {spot.col + 1}).
                     </small>
                   )}
@@ -740,8 +884,8 @@ export default function SatelliteAnalysis({
                     <span>{spot.label}</span>
                   </div>
                   <p>
-                    No reliable ground reflectance was measured at this point. It is excluded from
-                    field greenness statistics.
+                    No reliable ground measurement was recorded at this point. It is excluded from
+                    field statistics.
                   </p>
                 </div>
               )}
@@ -755,6 +899,25 @@ export default function SatelliteAnalysis({
               </div>
             </aside>
           </div>
+
+          {!!sourceEntries.length && (
+            <div className="sat-sources-grid" aria-label="Satellite source availability">
+              {sourceEntries.map(([key, info]) => (
+                <div key={key} className="sat-source-card">
+                  <div className="sat-source-head">
+                    <strong>{SOURCE_TITLES[key] || key}</strong>
+                    <span className={`sat-status-pill sat-status-${info.status}`}>
+                      {STATUS_TEXT[info.status] || info.status}
+                    </span>
+                  </div>
+                  <p>{info.pair_note || info.note || 'Checked for this date window.'}</p>
+                  {info.observed_at && (
+                    <small>Observed {formatDate(info.observed_at)} · {info.resolution_m ?? '—'} m</small>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </section>

@@ -18,6 +18,14 @@ REQUIRED_BANDS: dict[str, tuple[str, ...]] = {
     "scl": ("scl", "SCL"),
 }
 
+OPTIONAL_BANDS: dict[str, tuple[str, ...]] = {
+    "rededge1": ("rededge1", "B05"),
+    "nir08": ("nir08", "B8A"),
+    "swir16": ("swir16", "B11"),
+}
+
+ALL_BANDS: dict[str, tuple[str, ...]] = {**REQUIRED_BANDS, **OPTIONAL_BANDS}
+
 
 class ProviderError(RuntimeError):
     """Raised when the satellite catalog or raster host fails."""
@@ -96,13 +104,13 @@ def _resolve_asset(
     assets: dict[str, Any],
     properties: dict[str, Any],
 ) -> BandAsset | None:
-    for key in REQUIRED_BANDS[band_name]:
+    for key in ALL_BANDS[band_name]:
         asset = assets.get(key)
         if not isinstance(asset, dict) or not asset.get("href"):
             continue
         raster_bands = asset.get("raster:bands") or []
         band_meta = raster_bands[0] if isinstance(raster_bands, list) and raster_bands else {}
-        default_gsd = 20.0 if band_name == "scl" else 10.0
+        default_gsd = 20.0 if band_name in {"scl", "rededge1", "nir08", "swir16"} else 10.0
         default_scale = 1.0 if band_name == "scl" else 0.0001
         return BandAsset(
             key=key,
@@ -241,6 +249,10 @@ class EarthSearchProvider:
                 resolved[band_name] = asset
             if missing:
                 continue
+            for band_name in OPTIONAL_BANDS:
+                asset = _resolve_asset(band_name, assets_raw, properties)
+                if asset is not None:
+                    resolved[band_name] = asset
 
             cloud_raw = properties.get("eo:cloud_cover")
             cloud_cover = float(cloud_raw) if cloud_raw is not None else None

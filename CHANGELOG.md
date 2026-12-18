@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 18 December 2026 — Phase 4 multi-index optical, Sentinel-1 radar and LISS-IV / EnMAP evaluation
+
+- Added Sentinel-2 `NDRE` (20 m), `NDMI` (20 m), `NDWI` (10 m), `EVI` (10 m) and `SAVI` (10 m) calculations using native 10 m and 20 m grids (`D01`).
+- Added Planetary Computer `sentinel-1-rtc` radar ingestion with SAS signing, orbit/mode/polarisation compatibility matching, `VH/VV` dB and temporal `ΔVH` dB layers, kept separate from optical greenness and active during cloudy optical passes (`D02`).
+- Added Bhoonidhi Resourcesat-2A LISS-IV (`D03`) and DLR EnMAP `ENMAP_HSI_L2A` (`D04`) availability and 30 m unmixed-pixel adequacy evaluators, recording explicit `blocked` / `insufficient_pixels` / `no_data` states.
+- Added migration `0004_multi_source`, named layer/grid endpoints, frontend layer switcher, and multi-source availability cards; verified with 25 backend pytest cases, live 4-source run, and Phase 2–4 Playwright browser checks.
+
 ### 18 December 2026 — Phase 3 Sentinel-2 observation and NDVI comparison
 
 - Added Earth Search Sentinel-2 Level-2A STAC search (`S01`) with scene deduplication, band/SCL asset resolution, calibration metadata preservation and retry/error classification.

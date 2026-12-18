@@ -17,6 +17,9 @@ class AnalysisCreate(BaseModel):
     start_date: date
     end_date: date
     cloud_cover_max: int = Field(default=90, ge=0, le=100)
+    include_sources: list[Literal["sentinel-2", "sentinel-1", "resourcesat-2a-liss4", "enmap"]] = Field(
+        default_factory=lambda: ["sentinel-2", "sentinel-1", "resourcesat-2a-liss4", "enmap"]
+    )
 
     @model_validator(mode="after")
     def validate_dates(self):
