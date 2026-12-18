@@ -9,6 +9,7 @@ try {
     const context = await browser.newContext({viewport:{width,height},isMobile:width<600,hasTouch:width<600})
     // Render polygons independently of an external tile service.
     await context.route('https://tile.openstreetmap.org/**', route => route.abort())
+    await context.route('https://server.arcgisonline.com/**', route => route.abort())
     const page = await context.newPage()
     page.setDefaultTimeout(15000)
     page.on('pageerror', e => errors.push(e.stack || e.message))
@@ -37,12 +38,14 @@ try {
     await page.getByText('Boundary checked', {exact:false}).waitFor()
     assert.match(await page.locator('.area-result').innerText(), /acres/)
     if (width > 600) {
+      await click('Edit boundary')
       const before = await page.locator('.corner-list li').first().innerText()
       const marker = await page.locator('.corner-marker').first().boundingBox()
       await page.mouse.move(marker.x + 14, marker.y + 14)
       await page.mouse.down()
       await page.mouse.move(marker.x + 22, marker.y + 14, {steps:5})
       await page.mouse.up()
+      await click('Finish editing corners')
       assert.notEqual(await page.locator('.corner-list li').first().innerText(), before)
       assert.equal(await page.getByRole('button',{name:'Save farm',exact:true}).isDisabled(),true)
       await click('Calculate area')
@@ -100,6 +103,8 @@ try {
     // Exercise actual mouse/touch map entry, independent of coordinate entry.
     await page.locator('.map-canvas').scrollIntoViewIfNeeded()
     for (let i=0; i<9; i++) await page.locator('.leaflet-control-zoom-in').click()
+    await click('Add farm corners')
+    await page.locator('.map-canvas').scrollIntoViewIfNeeded()
     const box = await page.locator('.map-canvas').boundingBox()
     for (const [rx,ry] of [[.3,.3],[.65,.3],[.65,.65],[.3,.65]]) {
       if (width<600) await page.touchscreen.tap(box.x+box.width*rx,box.y+box.height*ry)

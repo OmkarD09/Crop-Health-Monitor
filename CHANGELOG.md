@@ -4,6 +4,23 @@
 
 ## Unreleased
 
+### Farmer-friendly map UX, intentional corners & honest satellite layer controls
+
+**Implemented (`feature/map-and-satellites`):**
+- Rebuilt [FarmMap.tsx](frontend/src/FarmMap.tsx), [BoundaryEditor.tsx](frontend/src/BoundaryEditor.tsx), and [LocationSearch.tsx](frontend/src/LocationSearch.tsx) with a Google Maps-style floating top bar (village/town/landmark search + **Clear search**, **Street | Satellite** switcher via [basemaps.ts](frontend/src/basemaps.ts)), bottom-right `+`/`−` zoom controls, **Use my location**, **Fit boundary**, active wheel/pinch zoom, visible attribution, and tile failure notices. Using Esri World Imagery + OpenStreetMap (or `VITE_SAT_TILE_URL`) with zero unofficial Google tile URLs.
+- Changed corner entry to start in **Explore mode** where normal map clicks add zero corners and markers are locked. Added explicit **Add farm corners** drawing mode (**Undo last corner**, **Finish drawing**, **Cancel drawing** restoring pre-session snapshot) and explicit **Edit boundary** corner-drag mode while keeping manual coordinate entry and search/basemap corner preservation.
+- Added migration [0010_allow_three_corner_polygons.py](backend/migrations/versions/0010_allow_three_corner_polygons.py) and updated [farms.py](backend/app/farms.py) to validate triangles (`>= 3` distinct corners, no crossing edges, valid geodesic area).
+- Separated **Background map (`Street | Satellite`)** controls from **Crop-analysis overlay** controls (**Show overlay** / **Show priority zone overlays**, opacity sliders) across [SatelliteAnalysis.tsx](frontend/src/SatelliteAnalysis.tsx) and [InspectionZones.tsx](frontend/src/InspectionZones.tsx).
+- Added layer provenance & honesty metadata (`observed_at`, `coverage_fraction`, `quality_note`, `contributing_sources`, `excluded_sources`, `four_source_combined`) in [analyses.py](backend/app/analyses.py), [api.ts](frontend/src/api.ts), and Sentinel-1 orbit-mismatch pair notes in [radar.py](backend/app/radar.py). Added credential-gated Bhoonidhi Bearer & DLR EOC Basic Auth raster clipping in [providers_extra.py](backend/app/providers_extra.py) returning `blocked` when credentials are absent at ₹0.
+
+**Verified:**
+- Live unmocked satellite script ([verify_live_satellites.py](scripts/verify_live_satellites.py)) verified Sentinel-2 (`S2C_43QDB_20261209_0_L2A`, 7 layers including NDVI `0.7076`) and Sentinel-1 (`S1D_IW_GRDH_1SDV_20261218T005404_...` paired with `2026-11-24`, `VV`/`VH` & `ΔVH`) end to end, plus live DLR EnMAP STAC query (`ENMAP01-____L2A-DT0000226796_20261114T060850Z_...`, `36` unmixed 30 m pixels) hitting `blocked` (`dlr_eoc_credentials_required`) and Bhoonidhi hitting `blocked` (`registration_and_api_enablement_required`).
+- Added unit/API suite [test_phase11_satellites.py](backend/tests/test_phase11_satellites.py) and browser suite [verify_map_layers.py](verify_map_layers.py) ([phase11_map_layers.mjs](frontend/tests/phase11_map_layers.mjs)); verified alongside Phases 2–9 browser regression suites, full pytest suite, and `tsc --noEmit && vite build`.
+
+**Blocked / Outstanding:**
+- Live Resourcesat-2A LISS-IV (Bhoonidhi) and EnMAP (DLR EOC) raster ingestion remain **blocked** at ₹0 without registered official credentials (`BHOONIDHI_USER_ID`/`BHOONIDHI_PASSWORD`, `DLR_EOC_USERNAME`/`DLR_EOC_PASSWORD`; tested locally via HTTP mocks only).
+- Physical real-farm accuracy validation, second-machine setup verification (`F04`), and final live team demonstration remain outstanding.
+
 ### 18 December 2026 — Phase 10 release packaging, offline redacted demo and team presentation kit
 
 - Documented all configuration environment keys in [.env.example](.env.example) and updated [README.md](README.md) and [SETUP.md](docs/SETUP.md) with clean-install and offline demo startup paths (`H01`).

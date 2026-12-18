@@ -48,7 +48,7 @@ If the API cannot be reached or returns an unrecognised response, the page marks
 | `GET /api/farms/{farm_id}` | Return the saved shape, crop and area to its owner. | Farms |
 | `POST /api/farms/{farm_id}/analyses` | Queue Sentinel-2 analysis for `season_id` (optional), `start_date` and `end_date`. Return 202 and initial record. | Phase 3 |
 | `GET /api/farms/{farm_id}/analyses` | List past and active analyses for an owned farm, newest first. | Phase 3 |
-| `GET /api/analyses/{analysis_id}` | Return state (`queued`, `running`, `ready`, `partial`, `no_data`, `failed`), coverage, area reconciliation, sources, exclusions and layer URLs. | Phase 3 |
+| `GET /api/analyses/{analysis_id}` | Return state (`queued`, `running`, `ready`, `partial`, `no_data`, `failed`), coverage, area reconciliation, `sources`, `sources_status`, `contributing_sources`, `excluded_sources`, `four_source_combined`, exclusions, layer URLs and `available_layers` (`observed_at`, `coverage_fraction`, `quality_note`). | Phase 3 / Map & Satellites |
 | `GET /api/analyses/{analysis_id}/layers/{layer_name}.png` | Serve owner-checked PNG overlay (`visible`, `ndvi`, `ndre`, `ndmi`, `ndwi`, `evi`, `savi`, `radar_vh_vv`, `radar_change`). | Phase 3/4 |
 | `GET /api/analyses/{analysis_id}/grid` | Serve owner-checked aligned pixel NDVI values and exclusion status codes. | Phase 3 |
 | `GET /api/analyses/{analysis_id}/layers/{layer_name}/grid` | Serve owner-checked inspection grid for a specific optical or radar layer. | Phase 4 |
@@ -74,7 +74,7 @@ If the API cannot be reached or returns an unrecognised response, the page marks
 
 ## Example farm request
 
-Synthetic geometry for testing only. GeoJSON rings use **longitude first**, then latitude, in decimal degrees. Four distinct corners produce five coordinate pairs because the final pair closes the ring. Do not ask a farmer to tap the first point twice.
+Synthetic geometry for testing only. GeoJSON rings use **longitude first**, then latitude, in decimal degrees. Valid fields accept at least three distinct corners (`3–1,000`; a triangle produces four coordinate pairs when closed). Do not ask a farmer to tap the first point twice.
 
 ```json
 {

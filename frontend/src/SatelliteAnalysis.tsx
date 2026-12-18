@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { Eye, Layers, RefreshCw, Satellite, Search } from 'lucide-react'
 import { api, acres, hectares, type Analysis, type AnalysisGrid, type AvailableLayer, type Farm, type SourceEvaluation, type Version } from './api'
+import { createBasemapLayer, type BasemapId } from './basemaps'
 
 type ViewMode = 'visible' | 'compare' | 'inspect'
 
@@ -110,6 +111,9 @@ function SatelliteStage({
   boundary,
   grid,
   mode,
+  basemap,
+  overlayVisible,
+  overlayOpacity,
   spot,
   onSelectSpot,
 }: {
@@ -118,6 +122,9 @@ function SatelliteStage({
   boundary: [number, number][]
   grid: AnalysisGrid | null
   mode: ViewMode
+  basemap: BasemapId
+  overlayVisible: boolean
+  overlayOpacity: number
   spot: SelectedSpot | null
   onSelectSpot: (row: number, col: number) => void
 }) {
@@ -125,6 +132,8 @@ function SatelliteStage({
   const mapHostRef = useRef<HTMLDivElement>(null)
   const splitRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
+  const basemapLayerRef = useRef<L.TileLayer | null>(null)
+  const visibleOverlayRef = useRef<L.ImageOverlay | null>(null)
   const ndviImgRef = useRef<HTMLImageElement | null>(null)
   const overlayLayerRef = useRef<L.ImageOverlay | null>(null)
   const pinRef = useRef<L.CircleMarker | null>(null)
@@ -137,10 +146,14 @@ function SatelliteStage({
   const fractionRef = useRef(fraction)
   const gridRef = useRef(grid)
   const onSelectRef = useRef(onSelectSpot)
+  const basemapRef = useRef(basemap)
+  const overlayOpacityRef = useRef(overlayVisible ? overlayOpacity : 0)
   modeRef.current = mode
   fractionRef.current = fraction
   gridRef.current = grid
   onSelectRef.current = onSelectSpot
+  basemapRef.current = basemap
+  overlayOpacityRef.current = overlayVisible ? overlayOpacity : 0
 
   const syncClip = useCallback(() => {
     const img = ndviImgRef.current
@@ -172,19 +185,20 @@ function SatelliteStage({
 
     const bounds = L.latLngBounds(overlayBoundsRaw[0], overlayBoundsRaw[1])
     const m = L.map(mapHostRef.current, {
-      scrollWheelZoom: false,
-      doubleClickZoom: false,
+      zoomControl: false,
+      scrollWheelZoom: true,
+      touchZoom: true,
+      doubleClickZoom: true,
       zoomAnimation: false,
       fadeAnimation: false,
     })
+    L.control.zoom({ position: 'bottomright' }).addTo(m)
     mapRef.current = m
 
-    const tiles = L.tileLayer(
-      import.meta.env.VITE_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }
-    ).addTo(m)
+    const tiles = createBasemapLayer(basemapRef.current).addTo(m)
     tiles.on('tileerror', () => setTileError(true))
     tiles.on('tileload', () => setTileError(false))
+    basemapLayerRef.current = tiles
 
     const visiblePane = m.createPane('satVisiblePane')
     visiblePane.style.zIndex = '410'
@@ -194,13 +208,16 @@ function SatelliteStage({
     outlinePane.style.zIndex = '430'
     outlinePane.style.pointerEvents = 'none'
 
+    const initialOpacity = overlayOpacityRef.current
     if (layers?.visible_url && layers.bounds_wgs84) {
       const visBounds = L.latLngBounds(layers.bounds_wgs84[0], layers.bounds_wgs84[1])
       const visibleOverlay = L.imageOverlay(layers.visible_url, visBounds, {
         pane: 'satVisiblePane',
         className: 'sat-pixel-layer',
+        opacity: initialOpacity,
         interactive: false,
       }).addTo(m)
+      visibleOverlayRef.current = visibleOverlay
       visibleOverlay.on('load', syncClip)
     }
 
@@ -209,6 +226,7 @@ function SatelliteStage({
       const ndviOverlay = L.imageOverlay(overlayUrl, bounds, {
         pane: 'satNdviPane',
         className: 'sat-pixel-layer',
+        opacity: initialOpacity,
         interactive: false,
       }).addTo(m)
       overlayLayerRef.current = ndviOverlay
@@ -250,11 +268,33 @@ function SatelliteStage({
       observer.disconnect()
       m.remove()
       mapRef.current = null
+      basemapLayerRef.current = null
+      visibleOverlayRef.current = null
       overlayLayerRef.current = null
       ndviImgRef.current = null
       pinRef.current = null
     }
   }, [analysis.id, analysis.layers, activeLayer?.layer_key, boundary, syncClip])
+
+  useEffect(() => {
+    const m = mapRef.current
+    if (!m) return
+    if (basemapLayerRef.current) {
+      basemapLayerRef.current.removeFrom(m)
+      basemapLayerRef.current = null
+    }
+    setTileError(false)
+    const nextTiles = createBasemapLayer(basemap).addTo(m)
+    nextTiles.on('tileerror', () => setTileError(true))
+    nextTiles.on('tileload', () => setTileError(false))
+    basemapLayerRef.current = nextTiles
+  }, [basemap])
+
+  useEffect(() => {
+    const effective = overlayVisible ? overlayOpacity : 0
+    visibleOverlayRef.current?.setOpacity(mode === 'inspect' ? 0 : effective)
+    overlayLayerRef.current?.setOpacity(effective)
+  }, [overlayVisible, overlayOpacity, mode])
 
   useEffect(() => {
     syncClip()
@@ -359,13 +399,16 @@ function SatelliteStage({
             onLostPointerCapture={() => setDragging(false)}
           />
         )}
-        {mode !== 'inspect' && analysis.layers?.visible_url && (
+        {overlayVisible && mode !== 'inspect' && analysis.layers?.visible_url && (
           <span className="sat-badge sat-badge-left">Visible (natural colour)</span>
         )}
-        {mode !== 'visible' && (
+        {overlayVisible && mode !== 'visible' && (
           <span className="sat-badge sat-badge-right">
             {activeLayer?.label || 'Greenness (NDVI)'}
           </span>
+        )}
+        {!overlayVisible && (
+          <span className="sat-badge sat-badge-left">Crop overlay hidden · Background map only</span>
         )}
       </div>
       <div className="map-tools">
@@ -373,16 +416,19 @@ function SatelliteStage({
           Fit field
         </button>
         <span>
-          {mode === 'compare'
-            ? 'Drag the divider (or use arrow keys on it) to compare. Click anywhere in the field to inspect.'
-            : mode === 'visible'
-              ? 'Natural colour (red, green, blue at 10 m). Click a spot to inspect its reading.'
-              : 'Click any pixel or press arrow keys on the map to inspect its measured NDVI or exclusion reason.'}
+          {!overlayVisible
+            ? 'Crop-analysis overlay hidden. Use "Show overlay" above to compare with the background map.'
+            : mode === 'compare'
+              ? 'Scroll to zoom, drag to pan, or drag the divider to compare. Click in the field to inspect.'
+              : mode === 'visible'
+                ? 'Natural colour (red, green, blue at 10 m). Click a spot to inspect its reading.'
+                : 'Click any pixel or press arrow keys on the map to inspect its measured NDVI or exclusion reason.'}
         </span>
       </div>
       {tileError && (
-        <p className="map-note">
-          Background street map tiles could not load. Your aligned Sentinel-2 layers and boundary remain active.
+        <p className="map-note" role="status">
+          Background {basemap === 'satellite' ? 'satellite' : 'street'} map tiles could not load.
+          Your aligned satellite analysis overlays and boundary remain active.
         </p>
       )}
     </div>
@@ -411,6 +457,9 @@ export default function SatelliteAnalysis({
   const [grid, setGrid] = useState<AnalysisGrid | null>(null)
   const [spot, setSpot] = useState<SelectedSpot | null>(null)
   const [mode, setMode] = useState<ViewMode>('compare')
+  const [basemap, setBasemap] = useState<BasemapId>('street')
+  const [overlayVisible, setOverlayVisible] = useState(true)
+  const [overlayOpacity, setOverlayOpacity] = useState(0.9)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
@@ -596,6 +645,26 @@ export default function SatelliteAnalysis({
   const spotMeta = spot?.status === STATUS_VALID && spot.value !== null ? describeReading(spot.value, currentLayerKey) : null
   const layerStats = activeLayer?.stats || active?.ndvi_stats
   const sourceEntries = Object.entries(active?.sources_status || {}) as [string, SourceEvaluation][]
+  const contributingSources =
+    active?.contributing_sources ??
+    sourceEntries
+      .filter(([, info]) => info.status === 'ready' || info.status === 'partial')
+      .map(([key]) => key)
+  const excludedSources =
+    active?.excluded_sources ??
+    sourceEntries
+      .filter(([, info]) => info.status !== 'ready' && info.status !== 'partial')
+      .map(([source, info]) => ({
+        source,
+        status: info.status,
+        reason: info.reason || '',
+        note: info.note || '',
+      }))
+  const layerObservedAt = activeLayer?.observed_at || primarySource?.observed_at
+  const layerCoveragePct =
+    activeLayer?.coverage_fraction != null
+      ? Math.round(activeLayer.coverage_fraction * 100)
+      : usablePct
 
   return (
     <section className="panel sat-section" aria-labelledby="sat-heading">
@@ -762,6 +831,51 @@ export default function SatelliteAnalysis({
           <div className="sat-workspace">
             <div>
               <div className="sat-toolbar">
+                <div className="sat-layer-controls">
+                  <div className="gmap-basemap-switch" role="group" aria-label="Background map">
+                    <button
+                      type="button"
+                      className={basemap === 'street' ? 'active' : ''}
+                      aria-pressed={basemap === 'street'}
+                      onClick={() => setBasemap('street')}
+                    >
+                      Street
+                    </button>
+                    <button
+                      type="button"
+                      className={basemap === 'satellite' ? 'active' : ''}
+                      aria-pressed={basemap === 'satellite'}
+                      onClick={() => setBasemap('satellite')}
+                    >
+                      Satellite
+                    </button>
+                  </div>
+
+                  <div className="sat-overlay-controls" role="group" aria-label="Crop-analysis overlay controls">
+                    <label className="sat-overlay-toggle">
+                      <input
+                        type="checkbox"
+                        checked={overlayVisible}
+                        onChange={e => setOverlayVisible(e.target.checked)}
+                      />
+                      Show overlay
+                    </label>
+                    <label className="sat-opacity-control">
+                      Overlay opacity <span>{Math.round(overlayOpacity * 100)}%</span>
+                      <input
+                        type="range"
+                        aria-label="Overlay opacity"
+                        min={10}
+                        max={100}
+                        step={5}
+                        value={Math.round(overlayOpacity * 100)}
+                        disabled={!overlayVisible}
+                        onChange={e => setOverlayOpacity(Number(e.target.value) / 100)}
+                      />
+                    </label>
+                  </div>
+                </div>
+
                 <div className="sat-mode-group" role="group" aria-label="Satellite map view">
                   {active.layers?.visible_url && (
                     <>
@@ -825,12 +939,34 @@ export default function SatelliteAnalysis({
                 )}
               </div>
 
+              <div className="sat-layer-meta" aria-label="Selected overlay details">
+                <span>
+                  <strong>Source:</strong> {SOURCE_TITLES[currentSourceKind] || currentSourceKind}
+                </span>
+                <span>
+                  <strong>Observed:</strong> {formatDate(layerObservedAt)}
+                </span>
+                <span>
+                  <strong>Resolution:</strong> {activeLayer?.native_resolution_m || active.layers.resolution_m} m
+                </span>
+                <span>
+                  <strong>Valid pixels:</strong> {layerCoveragePct}%
+                </span>
+                <p className="hint">
+                  {activeLayer?.quality_note ||
+                    'Cloudy, shadowed, and invalid pixels appear in gray (#96a39b) and are never shown as healthy crops.'}
+                </p>
+              </div>
+
               <SatelliteStage
                 analysis={active}
                 activeLayer={activeLayer}
                 boundary={analysedBoundary}
                 grid={grid}
                 mode={mode}
+                basemap={basemap}
+                overlayVisible={overlayVisible}
+                overlayOpacity={overlayOpacity}
                 spot={spot}
                 onSelectSpot={selectSpot}
               />
@@ -905,6 +1041,31 @@ export default function SatelliteAnalysis({
               </div>
             </aside>
           </div>
+
+          {(!!contributingSources.length || !!excludedSources.length) && (
+            <div className="sat-provenance-banner" aria-label="Source contribution summary">
+              <p>
+                <strong>Contributing satellites:</strong>{' '}
+                {contributingSources.length
+                  ? contributingSources.map(s => SOURCE_TITLES[s] || s).join(', ')
+                  : 'None verified for this window'}
+              </p>
+              {!!excludedSources.length && (
+                <p>
+                  <strong>Excluded from analysis:</strong>{' '}
+                  {excludedSources
+                    .map(item => `${SOURCE_TITLES[item.source] || item.source} (${item.note || item.reason || item.status})`)
+                    .join(' · ')}
+                </p>
+              )}
+              {active.four_source_combined === false && (
+                <p className="hint">
+                  Four-source fusion is inactive: only verified, free, accessible sources contributed to
+                  these measurements.
+                </p>
+              )}
+            </div>
+          )}
 
           {!!sourceEntries.length && (
             <div className="sat-sources-grid" aria-label="Satellite source availability">

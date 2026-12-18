@@ -15,6 +15,7 @@ import {
   type ZonesPayload,
 } from './api'
 import { ZONE_CLASS_NAMES, ZONE_SYMBOLS } from './i18n'
+import { createBasemapLayer, type BasemapId } from './basemaps'
 
 const ZONE_COLORS: Record<ZoneClass, string> = {
   check_first: '#de4f2b',
@@ -47,33 +48,46 @@ function ZoneMap({
   zones,
   selectedId,
   showWater,
+  showPriorityZones,
+  zoneOpacity,
+  basemap,
   onSelect,
 }: {
   zones: ZoneItem[]
   selectedId: string | null
   showWater: boolean
+  showPriorityZones: boolean
+  zoneOpacity: number
+  basemap: BasemapId
   onSelect: (zone: ZoneItem) => void
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
+  const basemapLayerRef = useRef<L.TileLayer | null>(null)
   const groupRef = useRef<L.LayerGroup | null>(null)
   const fittedRef = useRef(false)
+  const [tileError, setTileError] = useState(false)
+  const basemapRef = useRef(basemap)
   const onSelectRef = useRef(onSelect)
+  basemapRef.current = basemap
   onSelectRef.current = onSelect
 
   useEffect(() => {
     if (!hostRef.current) return
     const m = L.map(hostRef.current, {
-      scrollWheelZoom: false,
-      doubleClickZoom: false,
+      zoomControl: false,
+      scrollWheelZoom: true,
+      touchZoom: true,
+      doubleClickZoom: true,
       zoomAnimation: false,
       fadeAnimation: false,
     }).setView([20.1, 75.2], 7)
+    L.control.zoom({ position: 'bottomright' }).addTo(m)
     mapRef.current = m
-    L.tileLayer(import.meta.env.VITE_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors',
-    }).addTo(m)
+    const tiles = createBasemapLayer(basemapRef.current).addTo(m)
+    tiles.on('tileerror', () => setTileError(true))
+    tiles.on('tileload', () => setTileError(false))
+    basemapLayerRef.current = tiles
     groupRef.current = L.layerGroup().addTo(m)
     const obs = new ResizeObserver(() => m.invalidateSize())
     obs.observe(hostRef.current)
@@ -81,6 +95,7 @@ function ZoneMap({
       obs.disconnect()
       m.remove()
       mapRef.current = null
+      basemapLayerRef.current = null
       groupRef.current = null
       fittedRef.current = false
     }
@@ -88,23 +103,38 @@ function ZoneMap({
 
   useEffect(() => {
     const m = mapRef.current
+    if (!m) return
+    if (basemapLayerRef.current) {
+      basemapLayerRef.current.removeFrom(m)
+      basemapLayerRef.current = null
+    }
+    setTileError(false)
+    const nextTiles = createBasemapLayer(basemap).addTo(m)
+    nextTiles.on('tileerror', () => setTileError(true))
+    nextTiles.on('tileload', () => setTileError(false))
+    basemapLayerRef.current = nextTiles
+  }, [basemap])
+
+  useEffect(() => {
+    const m = mapRef.current
     const group = groupRef.current
     if (!m || !group) return
     group.clearLayers()
 
-    const visible = zones.filter(z => !z.is_overlay || showWater)
+    const visible = zones.filter(z => (z.is_overlay ? showWater : showPriorityZones))
     const bounds = L.latLngBounds([])
 
     visible.forEach(z => {
       const color = ZONE_COLORS[z.zone_class]
       const isSelected = z.id === selectedId
+      const baseFill = z.is_overlay ? 0.42 : isSelected ? 0.92 : 0.72
       const layer = L.geoJSON(z.geometry as GeoJSON.GeoJsonObject, {
         style: {
           color: isSelected ? '#102b25' : z.is_overlay ? '#1f5a8f' : '#ffffff',
           weight: isSelected ? 3 : z.is_overlay ? 2 : 1.2,
           dashArray: z.is_overlay ? '5 4' : undefined,
           fillColor: color,
-          fillOpacity: z.is_overlay ? 0.35 : isSelected ? 0.85 : 0.65,
+          fillOpacity: Number((baseFill * zoneOpacity).toFixed(2)),
         },
       }).addTo(group)
 
@@ -116,9 +146,19 @@ function ZoneMap({
       m.fitBounds(bounds, { padding: [24, 24], maxZoom: 18, animate: false })
       fittedRef.current = true
     }
-  }, [zones, selectedId, showWater])
+  }, [zones, selectedId, showWater, showPriorityZones, zoneOpacity])
 
-  return <div className="map-canvas zone-map-canvas" ref={hostRef} aria-label="Priority inspection zones map" />
+  return (
+    <div className="zone-map-wrap">
+      <div className="map-canvas zone-map-canvas" ref={hostRef} aria-label="Priority inspection zones map" />
+      {tileError && (
+        <p className="map-note" role="status">
+          Background {basemap === 'satellite' ? 'satellite' : 'street'} map tiles could not load.
+          Your field inspection zone polygons remain active.
+        </p>
+      )}
+    </div>
+  )
 }
 
 const ZONE_UI_COPY: Record<
@@ -210,6 +250,9 @@ export default function InspectionZones({
   const [zonesData, setZonesData] = useState<ZonesPayload | null>(null)
   const [selectedZone, setSelectedZone] = useState<ZoneItem | null>(null)
   const [showWater, setShowWater] = useState(true)
+  const [showPriorityZones, setShowPriorityZones] = useState(true)
+  const [zoneOpacity, setZoneOpacity] = useState(0.9)
+  const [basemap, setBasemap] = useState<BasemapId>('street')
   const [baselineId, setBaselineId] = useState<string>('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -457,6 +500,50 @@ export default function InspectionZones({
         <div className="zone-workspace">
           <div>
             <div className="zone-toolbar">
+              <div className="sat-layer-controls">
+                <div className="gmap-basemap-switch" role="group" aria-label="Zones background map">
+                  <button
+                    type="button"
+                    className={basemap === 'street' ? 'active' : ''}
+                    aria-pressed={basemap === 'street'}
+                    onClick={() => setBasemap('street')}
+                  >
+                    Street
+                  </button>
+                  <button
+                    type="button"
+                    className={basemap === 'satellite' ? 'active' : ''}
+                    aria-pressed={basemap === 'satellite'}
+                    onClick={() => setBasemap('satellite')}
+                  >
+                    Satellite
+                  </button>
+                </div>
+
+                <div className="sat-overlay-controls" role="group" aria-label="Inspection zone overlay controls">
+                  <label className="sat-overlay-toggle">
+                    <input
+                      type="checkbox"
+                      checked={showPriorityZones}
+                      onChange={e => setShowPriorityZones(e.target.checked)}
+                    />
+                    Show priority zone overlays
+                  </label>
+                  <label className="sat-opacity-control">
+                    Zone opacity <span>{Math.round(zoneOpacity * 100)}%</span>
+                    <input
+                      type="range"
+                      aria-label="Zone opacity"
+                      min={10}
+                      max={100}
+                      step={5}
+                      value={Math.round(zoneOpacity * 100)}
+                      onChange={e => setZoneOpacity(Number(e.target.value) / 100)}
+                    />
+                  </label>
+                </div>
+              </div>
+
               <div className="sat-legend" aria-label="Priority zone legend">
                 <span><i className="sym-swatch" style={{ background: ZONE_COLORS.check_first }} aria-hidden="true">{ZONE_SYMBOLS.check_first}</i> {zNames.check_first}</span>
                 <span><i className="sym-swatch" style={{ background: ZONE_COLORS.moderate_decline }} aria-hidden="true">{ZONE_SYMBOLS.moderate_decline}</i> {zNames.moderate_decline}</span>
@@ -483,6 +570,9 @@ export default function InspectionZones({
               zones={zonesData.zones}
               selectedId={selectedZone?.id || null}
               showWater={showWater}
+              showPriorityZones={showPriorityZones}
+              zoneOpacity={zoneOpacity}
+              basemap={basemap}
               onSelect={setSelectedZone}
             />
 

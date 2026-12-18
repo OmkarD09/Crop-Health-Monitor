@@ -34,12 +34,14 @@ Implemented database and API mechanisms to collect honest field ground truth wit
 
 ### 1. Automated Regression Matrix ([TESTING.md](TESTING.md))
 
-All test suites ran against real isolated PostgreSQL + PostGIS databases and local Vite/FastAPI servers after final Phase 9 edits:
+All automated suites run against isolated PostgreSQL + PostGIS databases and local Vite/FastAPI servers:
 
 | Check Area | Verification Coverage | Latest Result |
 |---|---|---|
-| Production frontend typecheck & bundle | `npm.cmd --prefix frontend run build` (`tsc --noEmit && vite build`) | **Passed** (`299 ms`) |
-| Full backend suite (Phases 1–9 + `0001`–`0009` migrations) | `.\.venv\Scripts\python.exe -m pytest backend/tests -v` | **36 passed** (`55.87 s`) |
+| Production frontend typecheck & bundle | `npm.cmd --prefix frontend run build` (`tsc --noEmit && vite build`) | **Passed** |
+| Full backend suite (Phases 1–11 + `0001`–`0010` migrations) | `.\.venv\Scripts\python.exe -m pytest backend/tests -v` | **43 collected (Phase 2–11)** |
+| Map UX, Explore/Add/Edit corners, 3-corner triangle & separated overlays | [verify_map_layers.py](../verify_map_layers.py) (`1366×1000`, `390×844`) | **Passed** |
+| Live unmocked satellite integration check (S2/S1 ready, LISS-IV/EnMAP blocked) | [verify_live_satellites.py](../scripts/verify_live_satellites.py) | **Passed (₹0 honest states)** |
 | Phase 9 `V01` consent/split/unknown & `V02` resource UI | [verify_phase9.py](../verify_phase9.py) (`1366×1000`, `390×844`) | **Passed** |
 | Phase 8 5-tab UX, keyboard nav, `>=44px` touch & EN/MR/HI persistence | [verify_phase8.py](../verify_phase8.py) (`1366×1000`, `390×844`) | **Passed** |
 | Phase 7 Open-Meteo weather, dedup alerts & visit/recovery timeline | [verify_phase7.py](../verify_phase7.py) (`1366×1000`, `390×844`) | **Passed** |
@@ -80,5 +82,5 @@ Measured directly on the development laptop (`16` logical CPU cores, Windows 11,
 1. **No real farmer field labels accumulated yet:** All confusion-matrix and timeline checks used synthetic fixtures and public STAC test geometry. Precision, false-alarm rate, and miss rate on real smallholder plots remain open.
 2. **Spatial resolution boundary effects:** 10 m / 20 m Sentinel-2 pixels mix narrow plot edges (< 10 m) and intercropped fields.
 3. **Cloud & radar ambiguity:** Optical trends wait on cloud-free gaps; Sentinel-1 backscatter (`VH/VV`, `ΔVH`) reflects moisture, roughness, and structure simultaneously rather than isolated crop stress.
-4. **Credential-gated sensors (`blocked` at ₹0):** Resourcesat-2A LISS-IV (5.8 m) and EnMAP (30 m) asset downloads require institutional credentials and remain disabled in zero-cost mode.
-5. **Unmeasured human factors:** External unfamiliar-user 10-second comprehension timing, native Marathi/Hindi farmer review, noisy outdoor voice transcription, and second-machine onboarding (`F04`) remain pending prior to real pilot rollout.
+4. **Credential-gated sensors (`blocked` at ₹0):** Resourcesat-2A LISS-IV (5.8 m) and EnMAP (30 m) asset download/clip pipelines are implemented and tested via HTTP mocks, but live downloads remain `blocked` at ₹0 without official credentials (EnMAP also needs `METADATA.XML` wavelength calibration once live files are accessible). `four_source_combined` stays `false` until all four real pipelines succeed.
+5. **Unmeasured human & external factors:** Real-farm accuracy validation, unfamiliar-farmer 10-second comprehension timing, physical second-machine setup verification (`F04`), and final live team demonstration remain open prior to field rollout.

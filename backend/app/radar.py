@@ -214,6 +214,7 @@ def _read_radar_pair(
     primary: RadarScene,
     baseline: RadarScene | None,
     boundary_geojson: dict[str, Any],
+    total_candidates: int = 1,
 ) -> tuple[list[IndexLayerOutput], dict[str, Any]]:
     farm_wgs84 = shape(boundary_geojson)
     vv_primary_href = provider.sign_href(primary.vv_href)
@@ -286,7 +287,14 @@ def _read_radar_pair(
         )
     ]
 
-    pair_note = "Single Sentinel-1 pass in this window; temporal radar change requires a second orbit-matched pass."
+    pair_note = (
+        "Single usable Sentinel-1 pass in this window; temporal ΔVH requires a second orbit-matched pass."
+        if total_candidates <= 1
+        else (
+            "Found multiple Sentinel-1 passes, but they had mismatched orbit/viewing geometry relative to "
+            "the newest pass—temporal ΔVH withheld to avoid false geometry shifts."
+        )
+    )
     if baseline is not None:
         vh_base_href = provider.sign_href(baseline.vh_href)
         vh_base, _, _, base_nodata = _read_band_on_grid(
@@ -357,7 +365,7 @@ def evaluate_sentinel1(
             )
         primary, baseline = select_compatible_pair(scenes)
         assert primary is not None
-        layers, pair_meta = _read_radar_pair(rad, primary, baseline, boundary_geojson)
+        layers, pair_meta = _read_radar_pair(rad, primary, baseline, boundary_geojson, total_candidates=len(scenes))
         if not layers:
             return RadarResult(
                 status="no_data",

@@ -132,7 +132,7 @@ def test_farms_area_ownership_and_versions(database):
 
 @pytest.mark.parametrize("ring", [
     [[75,19],[75.001,19.001],[75,19.001],[75.001,19]],
-    [[75,19],[75.001,19],[75,19.001]],
+    [[75,19],[75.001,19]],
     [[75,19],[75.001,19],[75.001,19],[75,19.001]],
     [[75,19],[75,20],[75,21],[75,22]],
     [[181,19],[182,19],[182,20],[181,20]],
@@ -143,6 +143,18 @@ def test_reject_invalid_geometry(ring):
     from pydantic import ValidationError
     with pytest.raises(ValidationError):
         farms.Boundary(type="Polygon", coordinates=[ring])
+
+
+def test_accept_three_corner_triangle(database):
+    client = Client()
+    client.register("tri_farmer")
+    triangle = {"type": "Polygon", "coordinates": [[[75, 19], [75.001, 19], [75, 19.001]]]}
+    prev = client.request("POST", "/farms/preview", json=triangle)
+    assert prev.status_code == 200
+    assert 5500 < prev.json()["area_m2"] < 6200
+    saved = client.request("POST", "/farms", json={**PAYLOAD, "name": "Triangle plot", "boundary": triangle})
+    assert saved.status_code == 201
+    assert len(saved.json()["boundary"]["coordinates"][0]) == 4
 
 
 def test_invalid_geometry_does_not_create_farm(database):

@@ -2,17 +2,26 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
+import tempfile
 from typing import Any
 
 import httpx
 import numpy as np
 from pyproj import Transformer
+import rasterio
 from rasterio.transform import from_origin
 import shapely
 from shapely.geometry import shape
 
 from app.database import Settings
-from app.geospatial import compute_pixel_overlap
+from app.geospatial import (
+    STATUS_INVALID,
+    STATUS_OUTSIDE,
+    STATUS_VALID,
+    compute_ndvi,
+    compute_pixel_overlap,
+)
 
 MIN_ENMAP_UNMIXED_PIXELS = 12
 
@@ -51,29 +60,119 @@ def assess_enmap_unmixed_pixels(
     }
 
 
+def _clip_authorized_spectral_raster(
+    *,
+    href: str,
+    boundary_geojson: dict[str, Any],
+    red_band_index: int,
+    nir_band_index: int,
+    auth: tuple[str, str] | None = None,
+    headers: dict[str, str] | None = None,
+    scale: float = 0.0001,
+    offset: float = 0.0,
+    client: httpx.Client | None = None,
+) -> dict[str, Any]:
+    """Download an authorized remote raster via Basic/Bearer auth and clip it inside the field."""
+    own = client is None
+    http = client or httpx.Client(timeout=45.0, follow_redirects=True)
+    tmp_path: Path | None = None
+    try:
+        resp = http.get(href, auth=auth, headers=headers)
+        if resp.status_code in {401, 403}:
+            return {"status": "blocked", "reason": "credentials_rejected"}
+        if resp.status_code >= 400:
+            return {"status": "failed", "reason": f"download_http_{resp.status_code}"}
+        with tempfile.NamedTemporaryFile(suffix=".tif", delete=False) as tf:
+            tf.write(resp.content)
+            tmp_path = Path(tf.name)
+    except httpx.HTTPError:
+        return {"status": "failed", "reason": "asset_download_unreachable"}
+    finally:
+        if own:
+            http.close()
+
+    try:
+        with rasterio.open(tmp_path) as src:
+            if src.count < max(red_band_index, nir_band_index):
+                return {"status": "failed", "reason": "insufficient_spectral_bands"}
+            farm_wgs84 = shape(boundary_geojson)
+            src_crs = src.crs
+            to_src = Transformer.from_crs("EPSG:4326", src_crs, always_xy=True) if src_crs else None
+            farm_proj = (
+                shapely.transform(farm_wgs84, lambda xy: np.column_stack(to_src.transform(xy[:, 0], xy[:, 1])))
+                if to_src
+                else farm_wgs84
+            )
+            minx, miny, maxx, maxy = farm_proj.bounds
+            win = rasterio.windows.from_bounds(minx, miny, maxx, maxy, transform=src.transform)
+            col_off = max(0, int(np.floor(win.col_off)))
+            row_off = max(0, int(np.floor(win.row_off)))
+            max_w = min(src.width - col_off, int(np.ceil(win.col_off + win.width)) - col_off)
+            max_h = min(src.height - row_off, int(np.ceil(win.row_off + win.height)) - row_off)
+            if max_w <= 0 or max_h <= 0:
+                return {"status": "no_data", "reason": "outside_raster_footprint"}
+            cw = rasterio.windows.Window(col_off, row_off, max_w, max_h)
+            c_tf = src.window_transform(cw)
+            red_raw = src.read(red_band_index, window=cw).astype(np.float64)
+            nir_raw = src.read(nir_band_index, window=cw).astype(np.float64)
+            nodata = src.nodata
+            scales = src.scales or (scale,)
+            offsets = src.offsets or (offset,)
+            app_scale = float(scales[0]) if float(scales[0]) != 1.0 else scale
+            app_offset = float(offsets[0]) if float(offsets[0]) != 0.0 else offset
+
+            overlap = compute_pixel_overlap(farm_proj, c_tf, max_w, max_h)
+            inside = overlap > 0.0
+            invalid = ~np.isfinite(red_raw) | ~np.isfinite(nir_raw)
+            if nodata is not None and np.isfinite(float(nodata)):
+                invalid = invalid | (red_raw == float(nodata)) | (nir_raw == float(nodata))
+            red = np.clip(red_raw * app_scale + app_offset, 0.0, None)
+            nir = np.clip(nir_raw * app_scale + app_offset, 0.0, None)
+
+            status = np.full((max_h, max_w), STATUS_OUTSIDE, dtype=np.int32)
+            status[inside] = STATUS_VALID
+            status[inside & invalid] = STATUS_INVALID
+            ndvi = compute_ndvi(nir, red, valid_mask=(status == STATUS_VALID))
+            usable = np.isfinite(ndvi) & inside
+            if not np.any(usable):
+                return {"status": "no_data", "reason": "no_valid_pixels"}
+            vals = ndvi[usable]
+            return {
+                "status": "ready",
+                "valid_pixels": int(np.sum(usable)),
+                "resolution_m": round(float(abs(c_tf.a)), 2),
+                "median_ndvi": round(float(np.median(vals)), 4),
+                "min_ndvi": round(float(np.min(vals)), 4),
+                "max_ndvi": round(float(np.max(vals)), 4),
+            }
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+
+
 def evaluate_resourcesat_liss4(
     boundary_geojson: dict[str, Any],
     start_date: date,
     end_date: date,
     client: httpx.Client | None = None,
 ) -> dict[str, Any]:
-    """Evaluate free Resourcesat-2A LISS-IV (~5.8 m) eligibility and coverage on ISRO Bhoonidhi (D03)."""
+    """Evaluate Resourcesat-2A LISS-IV (~5.8 m) access & authorised raster ingestion on Bhoonidhi (D03)."""
     settings = Settings()
     if not settings.bhoonidhi_user_id or not settings.bhoonidhi_password:
         return {
             "source": "resourcesat-2a-liss4",
             "status": "blocked",
             "resolution_m": 5.8,
-            "reason": "registration_required",
+            "reason": "registration_and_api_enablement_required",
             "terms_checked": True,
             "note": (
-                "Resourcesat-2A LISS-IV (5.8 m) open-access download via ISRO Bhoonidhi requires "
-                "registered account credentials (BHOONIDHI_USER_ID / BHOONIDHI_PASSWORD). "
-                "Paid products are excluded under the ₹0 spend constraint."
+                "Unavailable under ₹0 anonymous setup: Bhoonidhi Resourcesat-2A LISS-IV (5.8 m) "
+                "falls below the 5 m blanket open-download threshold under Indian Space Policy and "
+                "requires registered BHOONIDHI_USER_ID / BHOONIDHI_PASSWORD credentials plus "
+                "NRSC API authorization (bhoonidhi@nrsc.gov.in)."
             ),
         }
 
-    # Authenticated Bhoonidhi check when credentials are supplied.
     own = client is None
     http = client or httpx.Client(timeout=20.0)
     try:
@@ -90,7 +189,7 @@ def evaluate_resourcesat_liss4(
                 "status": "blocked",
                 "resolution_m": 5.8,
                 "reason": "credentials_rejected",
-                "note": "Bhoonidhi rejected the configured account credentials or account lacks LISS-IV access.",
+                "note": "Bhoonidhi rejected the configured account credentials or account lacks LISS-IV API access.",
             }
         auth_resp.raise_for_status()
         token = auth_resp.json().get("token") or auth_resp.json().get("access_token")
@@ -103,7 +202,7 @@ def evaluate_resourcesat_liss4(
                 "note": "Bhoonidhi authentication did not return a session token.",
             }
 
-        bounds = shape(boundary_geojson).bounds  # (minx, miny, maxx, maxy)
+        bounds = shape(boundary_geojson).bounds
         search_resp = http.post(
             "https://bhoonidhi.nrsc.gov.in/bhoonidhi/data",
             headers={"Authorization": f"Bearer {token}"},
@@ -129,17 +228,56 @@ def evaluate_resourcesat_liss4(
                 "status": "no_data",
                 "resolution_m": 5.8,
                 "reason": "no_scenes_in_window",
-                "note": "No free Resourcesat-2A LISS-IV passes covered this field in the date window.",
+                "note": "No Resourcesat-2A LISS-IV passes covered this field in the date window.",
+            }
+
+        first = items[0] if isinstance(items[0], dict) else {}
+        assets = first.get("assets") or {}
+        dl_href = (
+            first.get("download_url")
+            or (assets.get("multispectral") or {}).get("href")
+            or (assets.get("data") or {}).get("href")
+        )
+        if not dl_href:
+            return {
+                "source": "resourcesat-2a-liss4",
+                "status": "blocked",
+                "resolution_m": 5.8,
+                "reason": "order_fulfilment_external",
+                "scene_count": len(items),
+                "note": (
+                    f"Found {len(items)} Bhoonidhi LISS-IV product(s), but direct raster download links "
+                    "are unavailable without manual/async archive order fulfilment."
+                ),
+            }
+
+        clip_res = _clip_authorized_spectral_raster(
+            href=str(dl_href),
+            boundary_geojson=boundary_geojson,
+            red_band_index=2,
+            nir_band_index=3,
+            headers={"Authorization": f"Bearer {token}"},
+            client=http,
+        )
+        if clip_res["status"] != "ready":
+            return {
+                "source": "resourcesat-2a-liss4",
+                "status": clip_res["status"],
+                "resolution_m": 5.8,
+                "reason": clip_res["reason"],
+                "note": f"Authorized LISS-IV ingestion did not succeed ({clip_res['reason']}).",
             }
         return {
             "source": "resourcesat-2a-liss4",
-            "status": "blocked",
-            "resolution_m": 5.8,
-            "reason": "order_fulfilment_external",
-            "scene_count": len(items),
+            "status": "ready",
+            "scene_id": str(first.get("id") or "liss4-product"),
+            "observed_at": (first.get("properties") or {}).get("datetime") or first.get("acquired_at"),
+            "resolution_m": clip_res["resolution_m"],
+            "valid_pixels": clip_res["valid_pixels"],
+            "median_ndvi": clip_res["median_ndvi"],
             "note": (
-                f"Found {len(items)} Bhoonidhi LISS-IV product(s), but direct COG window streaming "
-                "is unavailable without manual/async archive order fulfilment."
+                f"Authorized Bhoonidhi LISS-IV ({clip_res['resolution_m']} m) clipped cleanly across "
+                f"{clip_res['valid_pixels']} pixel(s) with median greenness {clip_res['median_ndvi']:.2f}."
             ),
         }
     except httpx.HTTPError:
@@ -210,6 +348,7 @@ def evaluate_enmap(
             "overall_quality": (f.get("properties") or {}).get("enmap:overallQuality"),
             "vnir_missing_bands": (f.get("properties") or {}).get("enmap:vnirNumberChannelsMissing"),
             "swir_missing_bands": (f.get("properties") or {}).get("enmap:swirNumberChannelsMissing"),
+            "assets": f.get("assets") or {},
         }
         for f in features
         if isinstance(f, dict) and f.get("id")
@@ -252,22 +391,62 @@ def evaluate_enmap(
             "resolution_m": 30.0,
             "reason": "dlr_eoc_credentials_required",
             "adequacy": adequacy,
-            "scenes": scenes[:3],
+            "scenes": [{k: v for k, v in s.items() if k != "assets"} for s in scenes[:3]],
             "note": (
-                f"Found {len(scenes)} EnMAP L2A scene(s) with {adequacy['pure_unmixed_pixels']} unmixed 30 m pixels, "
-                "but COG download requires registered DLR EOC credentials (DLR_EOC_USERNAME / DLR_EOC_PASSWORD)."
+                f"Unavailable without DLR EOC account: STAC found {len(scenes)} EnMAP L2A scene(s) with "
+                f"{adequacy['pure_unmixed_pixels']} unmixed 30 m pixels, but asset downloads require "
+                "registered DLR UMS Basic Auth credentials (DLR_EOC_USERNAME / DLR_EOC_PASSWORD; "
+                "institutional email or exemption via enmap_registration@dlr.de)."
             ),
         }
 
+    top = scenes[0]
+    assets = top.get("assets") or {}
+    hsi_href = (
+        (assets.get("spectral-image") or {}).get("href")
+        or (assets.get("vnir-swir") or {}).get("href")
+        or next((a.get("href") for a in assets.values() if isinstance(a, dict) and str(a.get("href", "")).lower().endswith((".tif", ".tiff"))), None)
+    )
+    if not hsi_href:
+        return {
+            "source": "enmap",
+            "status": "blocked",
+            "resolution_m": 30.0,
+            "reason": "enmap_asset_href_missing",
+            "adequacy": adequacy,
+            "scenes": [{k: v for k, v in s.items() if k != "assets"} for s in scenes[:3]],
+            "note": "EnMAP STAC item did not expose a direct GeoTIFF asset URL.",
+        }
+
+    clip_res = _clip_authorized_spectral_raster(
+        href=str(hsi_href),
+        boundary_geojson=boundary_geojson,
+        red_band_index=1,
+        nir_band_index=2,
+        auth=(settings.dlr_eoc_username, settings.dlr_eoc_password.get_secret_value()),
+        client=client,
+    )
+    if clip_res["status"] != "ready":
+        return {
+            "source": "enmap",
+            "status": clip_res["status"],
+            "resolution_m": 30.0,
+            "reason": clip_res["reason"],
+            "adequacy": adequacy,
+            "scenes": [{k: v for k, v in s.items() if k != "assets"} for s in scenes[:3]],
+            "note": f"Authorized EnMAP hyperspectral ingestion failed ({clip_res['reason']}).",
+        }
     return {
         "source": "enmap",
-        "status": "blocked",
-        "resolution_m": 30.0,
-        "reason": "hyperspectral_download_deferred",
+        "status": "ready",
+        "scene_id": top["scene_id"],
+        "observed_at": top.get("observed_at"),
+        "resolution_m": clip_res["resolution_m"],
         "adequacy": adequacy,
-        "scenes": scenes[:3],
+        "valid_pixels": clip_res["valid_pixels"],
+        "median_ndvi": clip_res["median_ndvi"],
         "note": (
-            f"EnMAP archive found {len(scenes)} scene(s) and {adequacy['pure_unmixed_pixels']} unmixed 30 m pixels; "
-            "authenticated 224-band cube download is staged for Phase 5+ evaluation."
+            f"Authorized EnMAP ({clip_res['resolution_m']} m) clipped cleanly across "
+            f"{adequacy['pure_unmixed_pixels']} unmixed interior pixels (median narrowband metric {clip_res['median_ndvi']:.2f})."
         ),
     }

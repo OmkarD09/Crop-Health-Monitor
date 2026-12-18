@@ -41,6 +41,9 @@ export type AvailableLayer = {
   source: string
   label: string
   native_resolution_m: number
+  observed_at?: string | null
+  coverage_fraction?: number | null
+  quality_note?: string | null
   image_url: string
   grid_url: string
   bounds_wgs84: [[number, number], [number, number]]
@@ -73,6 +76,9 @@ export type Analysis = {
   ndvi_stats: { min: number | null; max: number | null; mean: number | null; median: number | null } | null
   sources: AnalysisSource[]
   sources_status?: Record<string, SourceEvaluation>
+  contributing_sources?: string[]
+  excluded_sources?: { source: string; status: string; reason?: string; note?: string }[]
+  four_source_combined?: boolean
   exclusions: Record<string, number> | null
   layers: {
     visible_url: string | null

@@ -6,10 +6,10 @@
 
 | Work | State | Evidence and scope |
 |---|---|---|
-| New project | Local work | Phase 10 on `feature/phase-10-package-demonstrate`, based on Phase 9 commit `267278e`. |
-| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) provides the 5-tab UX ([Home](../frontend/src/HomeView.tsx), My Farm with [satellite comparison](../frontend/src/SatelliteAnalysis.tsx) & [inspection zones](../frontend/src/InspectionZones.tsx) + V01 consent/samples, Alerts with [weather, monitoring & timeline](../frontend/src/WeatherMonitoring.tsx), [Ask AI](../frontend/src/AiEvaluation.tsx) and [Profile](../frontend/src/ProfileView.tsx) + V01/V02 report). Diagnostics remain at /status. |
-| Backend | Running locally | Health, sessions, persisted EN/MR/HI & accessibility preferences, farms (consent & split designation), boundaries, seasons, Sentinel-2/Sentinel-1 analysis, priority zones, visits, M01–M03 AI evaluations, Open-Meteo weather cache, bounded monitoring checks, localized alerts/timeline and validation metrics/telemetry. See the [contract](API.md). |
-| Database | Phase 9 schema | [Migration 0009_field_validation](../backend/migrations/versions/0009_field_validation.py) adds `split_role`, `consent_recorded`, `consent_note`, `consented_at` on `farms` and `validation_samples`. |
+| New project | Local work | Map & satellite layer update on `feature/map-and-satellites`, based on Phase 10 commit `c8460ae`. |
+| Frontend | Running locally | [Farmer app](../frontend/src/FarmApp.tsx) provides the 5-tab UX with Google Maps-style [FarmMap](../frontend/src/FarmMap.tsx) (`Explore` default, explicit **Add farm corners** / **Edit boundary**, **Street \| Satellite**), separated background vs overlay visibility/opacity controls in [SatelliteAnalysis](../frontend/src/SatelliteAnalysis.tsx) & [InspectionZones](../frontend/src/InspectionZones.tsx), provenance banners, EN/MR/HI localization and `V01`/`V02` screens. Diagnostics remain at /status. |
+| Backend | Running locally | Health, sessions, persisted EN/MR/HI preferences, farms (`>= 3` distinct corners, consent & splits), boundaries, seasons, Sentinel-2/Sentinel-1 analysis + `contributing_sources`/`excluded_sources`/`four_source_combined`, credential-gated LISS-IV/EnMAP download paths, priority zones, visits, M01–M03 evaluations, Open-Meteo cache, alerts/timeline and validation metrics. See [API](API.md). |
+| Database | Migration 0010 | [Migration 0010_allow_three_corner_polygons](../backend/migrations/versions/0010_allow_three_corner_polygons.py) relaxes `valid_outline` to `ST_NPoints >= 4` (`>= 3` distinct corners) on top of [0009_field_validation](../backend/migrations/versions/0009_field_validation.py). |
 | Farmer interface | Design prototype | [Figma](https://www.figma.com/design/vUVl6E3H2qPKFDtZHDAh6b?node-id=9-3244) contains 10 mobile and 10 web screens. The 179 navigation links were checked in Figma. Voice, AI and visits are examples. |
 | Spectral comparison | Standalone experiment | [Research notes](RESEARCH.md) record the four plot counts, thresholds, sources and limits. Desktop and mobile viewport checks passed. |
 | Live monitoring | Sentinel-2 + Sentinel-1 on demand | Earth Search Sentinel-2 L2A (6 indices) and Planetary Computer Sentinel-1 RTC work on demand. Bhoonidhi LISS-IV and DLR EnMAP downloads report `blocked` without credentials (DLR archive STAC search & 30 m pixel check run live). Scheduled monitoring, zones, weather, alerts and AI remain planned. |
@@ -19,6 +19,15 @@ Follow [Setup](SETUP.md) with a private local password. The older CropMonitor ch
 ## Phase 1 task board
 
 **Current position** — Phases 1–10 deliverables are complete locally (`Research prototype`). Remaining physical/external team steps: second-machine install verification (`F04`), presenter MP4 capture using [DEMO_SCRIPT.md](DEMO_SCRIPT.md), and consenting field trials.
+
+## Map UX & satellite integration update (`feature/map-and-satellites`)
+
+| Category | Item | State & Evidence |
+|---|---|---|
+| **Implemented** | Farmer-friendly map & intentional corners | [FarmMap.tsx](../frontend/src/FarmMap.tsx), [BoundaryEditor.tsx](../frontend/src/BoundaryEditor.tsx), [basemaps.ts](../frontend/src/basemaps.ts): `Explore` default (zero accidental corners), explicit **Add farm corners** / **Undo** / **Finish** / **Cancel** / **Edit boundary**, mouse-wheel + pinch + `+`/`−` zoom, **Use my location**, **Fit boundary**, **Street \| Satellite** (OSM / Esri World Imagery), triangle (`>= 3` corners) support in `0010`. |
+| **Implemented** | Separated overlays & source honesty | [SatelliteAnalysis.tsx](../frontend/src/SatelliteAnalysis.tsx), [InspectionZones.tsx](../frontend/src/InspectionZones.tsx), [analyses.py](../backend/app/analyses.py): separated Background map vs overlay toggle & opacity slider, per-layer source/date/resolution/quality limitation strip, contributing vs excluded satellites banner, gray excluded pixels, `four_source_combined = false` guard. |
+| **Live Verified** | Sentinel-2 & Sentinel-1 end-to-end | [verify_live_satellites.py](../scripts/verify_live_satellites.py) retrieved & processed live Sentinel-2 (`S2C_43QDB_20261209_0_L2A`, 7 layers) and orbit-matched Sentinel-1 (`S1D_IW_GRDH_1SDV_20261218T005404_...` + `2026-11-24`, `VV`/`VH` + `ΔVH`). Browser suite ([verify_map_layers.py](../verify_map_layers.py)) & Phases 2–9 regressions passed on desktop (`1366×1000`) & mobile (`390×844`). |
+| **Blocked / Outstanding** | Resourcesat-2A LISS-IV & EnMAP live access | Code supports Bhoonidhi Bearer & DLR EOC Basic Auth COG ingestion ([providers_extra.py](../backend/app/providers_extra.py), tested with HTTP mocks), but live access stays **blocked** at ₹0 without official credentials (`BHOONIDHI_USER_ID`/`BHOONIDHI_PASSWORD`, `DLR_EOC_USERNAME`/`DLR_EOC_PASSWORD`). Real-farm accuracy validation, second-machine setup (`F04`), and final demo remain outstanding. |
 
 ## Phase 10 task board
 

@@ -74,9 +74,23 @@ def _fetch_sources(conn, row: dict[str, Any]) -> list[dict[str, Any]]:
     return list((row.get("summary") or {}).get("sources") or [])
 
 
+LAYER_QUALITY_NOTES: dict[str, str] = {
+    "ndvi": "10 m native · Clouds, cloud shadows & invalid pixels masked via 20 m SCL.",
+    "ndre": "20 m native · Uses B8A + B5 red-edge bands; narrow plots may mix field borders.",
+    "ndmi": "20 m native · Canopy water index (B8A/B11); root-zone moisture requires field confirmation.",
+    "ndwi": "10 m native · Open surface water signal (B3/B8); dense canopy can mask standing water.",
+    "evi": "10 m native · Enhanced vegetation contrast (B8/B4/B2); masked pixels excluded.",
+    "savi": "10 m native · Soil-adjusted vegetation index (L=0.5); useful in partial canopy.",
+    "radar_vh_vv": "10 m RTC radar · Backscatter ratio reflects structure, roughness and soil moisture (not greenness).",
+    "radar_change": "10 m RTC radar · Orbit-matched temporal ΔVH dB; moisture or tillage also shifts values.",
+}
+
+
 def _fetch_available_layers(conn, row: dict[str, Any]) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     summary = row.get("summary") or {}
+    sources_status = row.get("sources_status") or {}
+    s2_obs_at = (sources_status.get("sentinel-2") or {}).get("observed_at")
     if row.get("ndvi_layer_path"):
         items.append(
             {
@@ -84,6 +98,9 @@ def _fetch_available_layers(conn, row: dict[str, Any]) -> list[dict[str, Any]]:
                 "source": "sentinel-2",
                 "label": "NDVI · Greenness (10 m)",
                 "native_resolution_m": summary.get("resolution_m", 10.0),
+                "observed_at": s2_obs_at,
+                "coverage_fraction": round(float(row["coverage_fraction"]), 4),
+                "quality_note": LAYER_QUALITY_NOTES["ndvi"],
                 "image_url": f"/api/analyses/{row['id']}/layers/ndvi.png",
                 "grid_url": f"/api/analyses/{row['id']}/grid",
                 "bounds_wgs84": summary.get("bounds_wgs84"),
@@ -116,12 +133,20 @@ def _fetch_available_layers(conn, row: dict[str, Any]) -> list[dict[str, Any]]:
         (row["id"],),
     ).fetchall()
     for er in extra_rows:
+        src_key = er["source"]
+        src_obs_at = (sources_status.get(src_key) or {}).get("observed_at") or s2_obs_at
         items.append(
             {
                 "layer_key": er["layer_key"],
-                "source": er["source"],
+                "source": src_key,
                 "label": er["label"],
                 "native_resolution_m": er["native_resolution_m"],
+                "observed_at": src_obs_at,
+                "coverage_fraction": (er["stats"] or {}).get("valid_fraction"),
+                "quality_note": LAYER_QUALITY_NOTES.get(
+                    er["layer_key"],
+                    f"{er['native_resolution_m']} m measurement; excluded/invalid pixels kept separate.",
+                ),
                 "image_url": f"/api/analyses/{row['id']}/layers/{er['layer_key']}.png",
                 "grid_url": f"/api/analyses/{row['id']}/layers/{er['layer_key']}/grid",
                 "bounds_wgs84": er["bounds_wgs84"],
@@ -133,7 +158,28 @@ def _fetch_available_layers(conn, row: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _serialize_analysis(conn, row: dict[str, Any]) -> dict[str, Any]:
     summary = row.get("summary") or {}
+    sources_status = row.get("sources_status") or {}
     available_layers = _fetch_available_layers(conn, row) if row["state"] in {"ready", "partial"} else []
+
+    contributing_sources: list[str] = []
+    excluded_sources: list[dict[str, Any]] = []
+    for src_key in ("sentinel-2", "sentinel-1", "resourcesat-2a-liss4", "enmap"):
+        info = sources_status.get(src_key)
+        if not isinstance(info, dict):
+            continue
+        st = info.get("status")
+        if st in {"ready", "partial"}:
+            contributing_sources.append(src_key)
+        else:
+            excluded_sources.append(
+                {
+                    "source": src_key,
+                    "status": st or "unavailable",
+                    "reason": info.get("reason") or "unavailable",
+                    "note": info.get("note") or "Source did not contribute usable pixels to this run.",
+                }
+            )
+    four_source_combined = len(contributing_sources) == 4
 
     layers = None
     if row["state"] in {"ready", "partial"} and (row.get("visible_layer_path") or available_layers):
@@ -182,7 +228,10 @@ def _serialize_analysis(conn, row: dict[str, Any]) -> dict[str, Any]:
         "field_area_m2": row["field_area_m2"],
         "ndvi_stats": ndvi_stats,
         "sources": _fetch_sources(conn, row),
-        "sources_status": row.get("sources_status") or {},
+        "sources_status": sources_status,
+        "contributing_sources": contributing_sources,
+        "excluded_sources": excluded_sources,
+        "four_source_combined": four_source_combined,
         "baseline_analysis_id": row.get("baseline_analysis_id"),
         "comparison_summary": row.get("comparison_summary") or {},
         "exclusions": summary.get("exclusions"),

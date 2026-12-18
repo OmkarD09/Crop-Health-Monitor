@@ -1,6 +1,6 @@
 # Crop Health Monitor · AI agent handoff
 
-Updated 18 December 2026. This snapshot covers Phases 0–10 (`F01`–`H02`) implemented locally as a **`research_prototype`**. Read this first, then open the linked files for the task at hand.
+Updated 18 December 2026. This snapshot covers Phases 0–10 (`F01`–`H02`) plus map UX, intentional corner editing, and honest satellite provenance updates on `feature/map-and-satellites` as a **`research_prototype`**. Read this first, then open the linked files for the task at hand.
 
 ## What we are building
 
@@ -15,9 +15,9 @@ The first demo ends at Phase 3 with a single dated comparison. Inspection priori
 | Item | State at handoff |
 |---|---|
 | Repository | [kunalbharadi/Crop-Health-Monitor](https://github.com/kunalbharadi/Crop-Health-Monitor). Work inside the folder named `Crop Health Monitor`. The sibling `CropMonitor` is an older, independent project. |
-| Git history | Setup `8f42623` → Phase 1 `aced2d8` → Phase 2 `a13a5c9` → Phase 2/3 plan `9b3252d` → Phase 3 `960b99d` → Phase 4 `a6b23d9` → Phase 5 `1284d71` → Phase 6 `f9570ac` → Phase 7 `e2cc6d0` → Phase 8 `fb2c7ef` → Phase 9 `267278e` → Phase 10 on `feature/phase-10-package-demonstrate`. |
-| Working today | Full 5-tab farmer UX (EN/MR/HI), consented `V01`/`V02` validation capture & prototype report, Sentinel-2/Sentinel-1 analysis, priority zones, water overlay, visits/recovery separation, Open-Meteo weather context, bounded monitoring checks, deduplicated alerts, grounded AI templates, and self-contained offline redacted demo (`.\demo_offline.ps1`). |
-| Still open | External farmer field trials remain at `0` real farms (`research_prototype` with effectiveness claims open). Physical second-machine install (`F04`), presenter MP4 capture (`DEMO_SCRIPT.md`), credentialed LISS-IV/EnMAP downloads, and XGBoost training (`>= 5` labeled farms, `25` visits) remain open. |
+| Git history | Setup `8f42623` → ... → Phase 10 `c8460ae` → current branch `feature/map-and-satellites` (`0010_allow_three_corner_polygons`, map UX & satellite honesty). |
+| Working today | Full 5-tab farmer UX (EN/MR/HI), Google Maps-style [FarmMap](frontend/src/FarmMap.tsx) (`Explore` default, **Add farm corners** / **Undo** / **Finish** / **Cancel** / **Edit boundary**, **Street \| Satellite** via OSM & Esri World Imagery, `>= 3` corner triangle support), separated overlay visibility/opacity controls, live-verified Sentinel-2 & Sentinel-1 (`verify_live_satellites.py`), `contributing_sources` / `excluded_sources` / `four_source_combined` provenance, `V01`/`V02` capture, priority zones, visits, weather, alerts, AI templates, and offline demo (`.\demo_offline.ps1`). |
+| Blocked / Still open | **Blocked at ₹0:** live Resourcesat-2A LISS-IV (Bhoonidhi) & EnMAP (DLR EOC) raster ingestion (credential-gated code implemented + HTTP-mock tested; real downloads require official accounts). **Outstanding:** real-farm accuracy validation (`0` external trials), second-machine install (`F04`), final live team demonstration / presenter MP4, and XGBoost training (`>= 5` labeled farms, `25` visits). |
 | Planned | Team demo presentation/video capture, second-machine verification (`F04`), and external farmer field trials. |
 | Constraints | Keep additional spend at ₹0. Development laptop has 24 GB RAM and 6 GB GPU memory. Prefer small raster windows, bounded jobs and a CPU path. Keep secrets, private coordinates and imagery out of Git and shared logs. |
 
@@ -40,11 +40,11 @@ On a new computer follow [SETUP](docs/SETUP.md) first. Generate a private local 
 | Start here | What to reuse |
 |---|---|
 | [FarmApp.tsx](frontend/src/FarmApp.tsx) | Account form, farm list, FarmDetail, crop seasons and version selector. Add the Phase 3 entry point to a saved farm. |
-| [BoundaryEditor.tsx](frontend/src/BoundaryEditor.tsx) and [FarmMap.tsx](frontend/src/FarmMap.tsx) | Manual coordinates, Leaflet, dragging, geometry review and area preview. OpenStreetMap supplies the navigation background. Satellite layers still need a data provider. |
+| [BoundaryEditor.tsx](frontend/src/BoundaryEditor.tsx) and [FarmMap.tsx](frontend/src/FarmMap.tsx) | Intentional `Explore` default, **Add farm corners** (**Undo** / **Finish** / **Cancel**), **Edit boundary** corner dragging, manual coordinates, `>= 3` triangle area preview, Photon search & legal **Street \| Satellite** basemaps ([basemaps.ts](frontend/src/basemaps.ts)). |
 | [api.ts](frontend/src/api.ts) and [main.tsx](frontend/src/main.tsx) | Typed requests through Vite's /api proxy, cookie and CSRF handling, display units and page selection. [App.tsx](frontend/src/App.tsx) is diagnostics. |
 | [main.py](backend/app/main.py) and [accounts.py](backend/app/accounts.py) | FastAPI router registration, safe errors, origin checks, scrypt password hashes, 12-hour sessions and authenticated User dependency. |
 | [farms.py](backend/app/farms.py) and [database.py](backend/app/database.py) | Owner checks, transactions, geometry validation, geodesic area, version conflict handling and Psycopg connections. |
-| [Migrations](backend/migrations/versions) | Alembic head is 0009_field_validation. Existing tables are farmers, sessions, farms, boundaries, seasons, observations, analyses, analysis_observations, analysis_layers, zones, inspections, ai_evaluations, weather_snapshots, alerts, monitoring_checks and validation_samples. Add new revisions for new records. |
+| [Migrations](backend/migrations/versions) | Alembic head is `0010_allow_three_corner_polygons` (`ST_NPoints >= 4` for `>= 3` corners). Existing tables are farmers, sessions, farms, boundaries, seasons, observations, analyses, analysis_observations, analysis_layers, zones, inspections, ai_evaluations, weather_snapshots, alerts, monitoring_checks and validation_samples. Add new revisions for new records. |
 
 Preserve the existing data contract. A farm belongs to one authenticated owner. Its ID survives season changes. A boundary is identified by farm ID and version. The database generates area in m². Display acres by dividing by 4,046.8564224 and hectares by 10,000. GeoJSON uses longitude then latitude in WGS 84, SRID 4326. Leaflet uses latitude then longitude. Convert once. Keep old outlines available to reproduce historical analyses.
 

@@ -30,8 +30,8 @@ class Boundary(Input):
             raise ValueError("Use at most 1,000 corners.")
         if ring and ring[-1] == ring[0]:
             ring.pop()
-        if len(ring) < 4 or len(set(ring)) != len(ring):
-            raise ValueError("Mark at least four distinct corners without repeating a corner.")
+        if len(ring) < 3 or len(set(ring)) != len(ring):
+            raise ValueError("Mark at least three distinct corners without repeating a corner.")
         if any(not (-180 <= lon <= 180 and -90 <= lat <= 90) for lon, lat in ring):
             raise ValueError("Use longitude between -180 and 180 and latitude between -90 and 90.")
         if any(abs(ring[i][0]-ring[i-1][0]) >= 180 for i in range(len(ring))):
