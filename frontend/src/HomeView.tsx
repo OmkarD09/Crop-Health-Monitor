@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Bot,
   CloudRain,
+  Compass,
   Leaf,
   MapPin,
   Plus,
@@ -44,6 +45,7 @@ export default function HomeView({
   onSelectFarm,
   onOpenFarm,
   onAddFarm,
+  onExploreArea,
   onLoadMore,
   onNavigate,
 }: {
@@ -62,6 +64,7 @@ export default function HomeView({
   onSelectFarm: (farmId: string) => void
   onOpenFarm: (farmId: string) => void
   onAddFarm: () => void
+  onExploreArea?: () => void
   onLoadMore: () => void
   onNavigate: (tab: AppTab) => void
 }) {
@@ -190,10 +193,17 @@ export default function HomeView({
           <p className="eyebrow">{h.eyebrow}</p>
           <h1 id="empty-farm-heading">{h.emptyHeading}</h1>
           <p>{h.emptyBody}</p>
-          <button type="button" onClick={onAddFarm}>
-            <Plus size={18} />
-            {copy.addFirstFarm}
-          </button>
+          <div className="button-row" style={{ justifyContent: 'center' }}>
+            <button type="button" onClick={onAddFarm}>
+              <Plus size={18} />
+              {copy.addFirstFarm}
+            </button>
+            {onExploreArea && (
+              <button type="button" className="secondary" onClick={onExploreArea}>
+                <Compass size={17} /> Explore an area
+              </button>
+            )}
+          </div>
         </div>
       </section>
     )
@@ -308,10 +318,17 @@ export default function HomeView({
             <p className="eyebrow">{copy.myFarms.toUpperCase()}</p>
             <h2 id="saved-farms-heading">{h.savedFieldsHeading}</h2>
           </div>
-          <button type="button" className="secondary" onClick={onAddFarm}>
-            <Plus size={18} />
-            {copy.addFarm}
-          </button>
+          <div className="button-row">
+            {onExploreArea && (
+              <button type="button" className="secondary" onClick={onExploreArea}>
+                <Compass size={17} /> Explore an area
+              </button>
+            )}
+            <button type="button" className="secondary" onClick={onAddFarm}>
+              <Plus size={18} />
+              {copy.addFarm}
+            </button>
+          </div>
         </div>
 
         <div className="farm-summary">

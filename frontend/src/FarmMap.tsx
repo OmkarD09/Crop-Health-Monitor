@@ -2,25 +2,39 @@ import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { LocateFixed, Maximize2 } from 'lucide-react'
-import type { Point } from './api'
+import type { GeoJsonFootprint, Point } from './api'
 import { BASEMAPS, mountBasemap, type BasemapId } from './basemaps'
 import BasemapSwitch from './BasemapSwitch'
 import LocationSearch from './LocationSearch'
 
 export type MapEditMode = 'explore' | 'drawing' | 'editing_corners'
+export type SceneFootprintOverlay = {
+  sceneId: string
+  geometry: GeoJsonFootprint | null
+}
 
 type Props = {
   points: Point[]
   editable?: boolean
   mode?: MapEditMode
   onChange?: (p: Point[]) => void
+  footprint?: SceneFootprintOverlay | null
+  onHideFootprint?: () => void
 }
 
-export default function FarmMap({ points, editable = false, mode = 'explore', onChange }: Props) {
+export default function FarmMap({
+  points,
+  editable = false,
+  mode = 'explore',
+  onChange,
+  footprint = null,
+  onHideFootprint,
+}: Props) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const basemapCleanup = useRef<(() => void) | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
+  const footprintLayer = useRef<L.LayerGroup | null>(null)
   const current = useRef({ points, editable, mode, onChange })
   current.current = { points, editable, mode, onChange }
 
@@ -44,6 +58,10 @@ export default function FarmMap({ points, editable = false, mode = 'explore', on
     map.current = m
     L.control.zoom({ position: 'bottomright' }).addTo(m)
 
+    const footprintPane = m.createPane('sceneFootprintPane')
+    footprintPane.style.zIndex = '415'
+    footprintPane.style.pointerEvents = 'none'
+    footprintLayer.current = L.layerGroup().addTo(m)
     layer.current = L.layerGroup().addTo(m)
     m.on('click', (event: L.LeafletMouseEvent) => {
       const c = current.current
@@ -63,6 +81,7 @@ export default function FarmMap({ points, editable = false, mode = 'explore', on
       m.remove()
       map.current = null
       layer.current = null
+      footprintLayer.current = null
     }
   }, [])
 
@@ -115,6 +134,24 @@ export default function FarmMap({ points, editable = false, mode = 'explore', on
     }
   }, [points, editable, mode])
 
+  // Optional satellite scene footprint overlay: never auto-fits camera away from the farm.
+  useEffect(() => {
+    const group = footprintLayer.current
+    if (!group) return
+    group.clearLayers()
+    if (!footprint?.geometry) return
+    L.geoJSON(footprint.geometry as GeoJSON.GeoJsonObject, {
+      pane: 'sceneFootprintPane',
+      style: {
+        color: '#0f4c5c',
+        weight: 2.5,
+        dashArray: '6 5',
+        fillColor: '#0f4c5c',
+        fillOpacity: 0.06,
+      },
+      interactive: false,
+    }).addTo(group)
+  }, [footprint])
   function fit() {
     if (points.length) {
       map.current?.fitBounds(
@@ -194,6 +231,20 @@ export default function FarmMap({ points, editable = false, mode = 'explore', on
       >
         <span>{modeHint}</span>
       </div>
+
+      {footprint?.geometry && (
+        <div className="footprint-banner" role="status">
+          <span>
+            <i className="footprint-swatch" aria-hidden="true" />
+            <strong>Satellite scene footprint</strong> · {footprint.sceneId}
+          </span>
+          {onHideFootprint && (
+            <button type="button" className="text-button" onClick={onHideFootprint}>
+              Hide footprint
+            </button>
+          )}
+        </div>
+      )}
 
       {tileError && (
         <p className="map-note" role="status">

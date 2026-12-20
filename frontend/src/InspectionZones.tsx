@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
-import { CheckCircle2, ClipboardList, Droplets, FlaskConical, MapPin, Printer } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Download, Droplets, FlaskConical, MapPin, Printer } from 'lucide-react'
 import {
   api,
   acres,
@@ -443,6 +443,28 @@ export default function InspectionZones({
     }
   }
 
+  async function exportCsv() {
+    if (!activeAnalysis) return
+    setError('')
+    try {
+      const resp = await fetch(`/api/analyses/${activeAnalysis.id}/export.csv`, {
+        credentials: 'same-origin',
+      })
+      if (!resp.ok) throw new Error('Could not export suggestions CSV.')
+      const blob = await resp.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `farm-suggestions-${activeAnalysis.id}.csv`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
   const priorityZones = useMemo(() => (zonesData?.zones || []).filter(z => !z.is_overlay), [zonesData])
   const waterZones = useMemo(() => (zonesData?.zones || []).filter(z => z.is_overlay), [zonesData])
   const summary = zonesData?.comparison_summary
@@ -480,9 +502,14 @@ export default function InspectionZones({
               {busy ? 'Updating…' : 'Refresh zones'}
             </button>
             {zonesData && (
-              <button type="button" className="secondary" onClick={() => window.print()}>
-                <Printer size={15} aria-hidden="true" /> Print walk sheet
-              </button>
+              <>
+                <button type="button" className="secondary" onClick={() => void exportCsv()}>
+                  <Download size={15} aria-hidden="true" /> Export CSV
+                </button>
+                <button type="button" className="secondary" onClick={() => window.print()}>
+                  <Printer size={15} aria-hidden="true" /> Print walk sheet
+                </button>
+              </>
             )}
           </div>
         )}
@@ -617,18 +644,43 @@ export default function InspectionZones({
                   <span>{acres(selectedZone.area_m2)} acres</span>
                 </div>
                 <p className="zone-next-step">
-                  <MapPin size={16} /> {selectedZone.evidence.next_step}
+                  <MapPin size={16} /> <strong>Suggested field action:</strong> {selectedZone.evidence.next_step}
                 </p>
-                <p className="zone-reason">{selectedZone.evidence.reason}</p>
-                <small>
-                  Dates:{' '}
-                  {selectedZone.evidence.baseline_date
-                    ? `${selectedZone.evidence.baseline_date.slice(0, 10)} → `
-                    : ''}
-                  {selectedZone.evidence.latest_date
-                    ? selectedZone.evidence.latest_date.slice(0, 10)
-                    : '—'}
-                </small>
+                <p className="zone-reason">
+                  <strong>Supporting measurement:</strong>{' '}
+                  {selectedZone.evidence.delta_ndvi_mean != null
+                    ? `Patch ΔNDVI ${selectedZone.evidence.delta_ndvi_mean >= 0 ? '+' : ''}${selectedZone.evidence.delta_ndvi_mean.toFixed(2)}`
+                    : activeAnalysis?.ndvi_stats?.median != null
+                      ? `Field NDVI median ${activeAnalysis.ndvi_stats.median.toFixed(2)}`
+                      : selectedZone.evidence.reason}
+                  {selectedZone.evidence.reason ? ` — ${selectedZone.evidence.reason}` : ''}
+                </p>
+                <dl className="zone-evidence-meta">
+                  <div>
+                    <dt>Observation date &amp; source</dt>
+                    <dd>
+                      {selectedZone.evidence.baseline_date
+                        ? `${selectedZone.evidence.baseline_date.slice(0, 10)} → `
+                        : ''}
+                      {selectedZone.evidence.latest_date
+                        ? selectedZone.evidence.latest_date.slice(0, 10)
+                        : '—'}
+                      {selectedZone.evidence.sources?.length ? ` · ${selectedZone.evidence.sources.join(', ')}` : ''}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Coverage &amp; uncertainty limitation</dt>
+                    <dd>
+                      {activeAnalysis
+                        ? `${Math.round(activeAnalysis.coverage_fraction * 100)}% usable coverage`
+                        : 'Unknown coverage'}{' '}
+                      · Certainty: {selectedZone.evidence.confidence || summary?.confidence || 'insufficient'}
+                      {(selectedZone.evidence.withheld_reason || summary?.reasons?.[0])
+                        ? ` (${selectedZone.evidence.withheld_reason || summary?.reasons?.[0]})`
+                        : ''}
+                    </dd>
+                  </div>
+                </dl>
               </div>
             )}
 

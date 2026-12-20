@@ -1,9 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
-import { Eye, Layers, RefreshCw, Satellite, Search } from 'lucide-react'
-import { api, acres, hectares, type Analysis, type AnalysisGrid, type AvailableLayer, type Farm, type SourceEvaluation, type Version } from './api'
+import { Eye, Layers, Map as MapIcon, RefreshCw, Satellite, Search } from 'lucide-react'
+import {
+  api,
+  acres,
+  hectares,
+  type Analysis,
+  type AnalysisGrid,
+  type AvailableLayer,
+  type Farm,
+  type ImageryHistoryResponse,
+  type SceneSearchItem,
+  type SceneSearchResponse,
+  type SourceEvaluation,
+  type Version,
+} from './api'
 import { mountBasemap, type BasemapId } from './basemaps'
 import BasemapSwitch from './BasemapSwitch'
+import type { SceneFootprintOverlay } from './FarmMap'
 
 type ViewMode = 'visible' | 'compare' | 'inspect'
 
@@ -119,6 +133,8 @@ function SatelliteStage({
   leftBadgeLabel,
   overlayVisible,
   overlayOpacity,
+  footprint,
+  onHideFootprint,
   spot,
   onSelectSpot,
 }: {
@@ -133,6 +149,8 @@ function SatelliteStage({
   leftBadgeLabel: string
   overlayVisible: boolean
   overlayOpacity: number
+  footprint: SceneFootprintOverlay | null
+  onHideFootprint?: () => void
   spot: SelectedSpot | null
   onSelectSpot: (row: number, col: number) => void
 }) {
@@ -144,6 +162,7 @@ function SatelliteStage({
   const visibleOverlayRef = useRef<L.ImageOverlay | null>(null)
   const ndviImgRef = useRef<HTMLImageElement | null>(null)
   const overlayLayerRef = useRef<L.ImageOverlay | null>(null)
+  const footprintGroupRef = useRef<L.LayerGroup | null>(null)
   const pinRef = useRef<L.CircleMarker | null>(null)
 
   const [fraction, setFraction] = useState(0.5)
@@ -215,6 +234,10 @@ function SatelliteStage({
     visiblePane.style.zIndex = '410'
     const ndviPane = m.createPane('satNdviPane')
     ndviPane.style.zIndex = '420'
+    const footprintPane = m.createPane('satFootprintPane')
+    footprintPane.style.zIndex = '425'
+    footprintPane.style.pointerEvents = 'none'
+    footprintGroupRef.current = L.layerGroup().addTo(m)
     const outlinePane = m.createPane('satOutlinePane')
     outlinePane.style.zIndex = '430'
     outlinePane.style.pointerEvents = 'none'
@@ -272,10 +295,30 @@ function SatelliteStage({
       mapRef.current = null
       visibleOverlayRef.current = null
       overlayLayerRef.current = null
+      footprintGroupRef.current = null
       ndviImgRef.current = null
       pinRef.current = null
     }
   }, [analysis.id, analysis.layers, activeLayer?.layer_key, boundary, syncClip])
+
+  // Render optional scene footprint without altering active layer, mode, or zooming away from field.
+  useEffect(() => {
+    const group = footprintGroupRef.current
+    if (!group) return
+    group.clearLayers()
+    if (!footprint?.geometry) return
+    L.geoJSON(footprint.geometry as GeoJSON.GeoJsonObject, {
+      pane: 'satFootprintPane',
+      style: {
+        color: '#0f4c5c',
+        weight: 2.5,
+        dashArray: '6 5',
+        fillColor: '#0f4c5c',
+        fillOpacity: 0.05,
+      },
+      interactive: false,
+    }).addTo(group)
+  }, [footprint])
 
   useEffect(() => {
     const m = mapRef.current
@@ -431,7 +474,17 @@ function SatelliteStage({
         <button type="button" className="secondary" onClick={resetFit}>
           Fit field
         </button>
+        {footprint?.geometry && onHideFootprint && (
+          <button type="button" className="secondary" onClick={onHideFootprint}>
+            Hide footprint
+          </button>
+        )}
         <span>
+          {footprint?.geometry && (
+            <>
+              <strong>Satellite scene footprint</strong> ({footprint.sceneId}) ·{' '}
+            </>
+          )}
           {!overlayVisible
             ? 'Crop-analysis overlay hidden. Use "Show overlay" above to compare with the background map.'
             : mode === 'compare'
@@ -454,10 +507,14 @@ function SatelliteStage({
 export default function SatelliteAnalysis({
   farm,
   versions,
+  footprint = null,
+  onFootprintChange,
   onAnalysesChange,
 }: {
   farm: Farm
   versions: Version[]
+  footprint?: SceneFootprintOverlay | null
+  onFootprintChange?: (fp: SceneFootprintOverlay | null) => void
   onAnalysesChange?: (analyses: Analysis[], active: Analysis | null) => void
 }) {
   const initialSeason = farm.seasons?.[0]?.id || ''
@@ -480,6 +537,17 @@ export default function SatelliteAnalysis({
   const [overlayOpacity, setOverlayOpacity] = useState(0.9)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+
+  const [scenes, setScenes] = useState<SceneSearchItem[]>([])
+  const [searchingScenes, setSearchingScenes] = useState(false)
+  const [searchTruncated, setSearchTruncated] = useState(false)
+  const [searchPerformed, setSearchPerformed] = useState(false)
+  const [searchError, setSearchError] = useState('')
+  const [history, setHistory] = useState<ImageryHistoryResponse | null>(null)
+  const searchAbortRef = useRef<AbortController | null>(null)
+  const searchSeqRef = useRef(0)
+  const activeFarmIdRef = useRef(farm.id)
+  activeFarmIdRef.current = farm.id
 
   const availableLayers = useMemo<AvailableLayer[]>(() => {
     if (!active) return []
@@ -545,22 +613,39 @@ export default function SatelliteAnalysis({
   }, [active?.id, active?.layers, leftLayerUrl, mode])
 
   const loadList = useCallback(async () => {
+    const reqFarmId = farm.id
     try {
-      const items = await api<Analysis[]>(`/farms/${farm.id}/analyses`)
+      const [items, hist] = await Promise.all([
+        api<Analysis[]>(`/farms/${reqFarmId}/analyses`),
+        api<ImageryHistoryResponse>(`/farms/${reqFarmId}/imagery-history`).catch(() => null),
+      ])
+      if (activeFarmIdRef.current !== reqFarmId) return
       setAnalyses(items)
+      if (hist) setHistory(hist)
       if (items.length) setActive(prev => (prev ? items.find(i => i.id === prev.id) || items[0] : items[0]))
     } catch (e) {
-      setError((e as Error).message)
+      if (activeFarmIdRef.current === reqFarmId) setError((e as Error).message)
     }
   }, [farm.id])
 
   useEffect(() => {
+    searchAbortRef.current?.abort()
+    searchSeqRef.current += 1
     setActive(null)
     setGrid(null)
     setSpot(null)
     setError('')
+    setScenes([])
+    setSearchError('')
+    setSearchTruncated(false)
+    setSearchPerformed(false)
+    setHistory(null)
+    onFootprintChange?.(null)
     void loadList()
-  }, [loadList])
+    return () => {
+      searchAbortRef.current?.abort()
+    }
+  }, [loadList, onFootprintChange])
 
   useEffect(() => {
     onAnalysesChange?.(analyses, active)
@@ -574,12 +659,19 @@ export default function SatelliteAnalysis({
         const updated = await api<Analysis>(`/analyses/${active.id}`)
         setActive(updated)
         setAnalyses(prev => prev.map(a => (a.id === updated.id ? updated : a)))
+        if (updated.state !== 'queued' && updated.state !== 'running') {
+          void api<ImageryHistoryResponse>(`/farms/${farm.id}/imagery-history`)
+            .then(h => {
+              if (activeFarmIdRef.current === farm.id) setHistory(h)
+            })
+            .catch(() => {})
+        }
       } catch (e) {
         setError((e as Error).message)
       }
     }, 1200)
     return () => window.clearInterval(timer)
-  }, [active?.id, active?.state])
+  }, [active?.id, active?.state, farm.id])
 
   // Fetch inspection grid for the selected layer once ready.
   useEffect(() => {
@@ -636,11 +728,106 @@ export default function SatelliteAnalysis({
         ...(includeHlsFallback ? { include_hls_fallback: true } : {}),
       })
       setActive(created)
-      setAnalyses(prev => [created, ...prev])
+      setAnalyses(prev => [created, ...prev.filter(a => a.id !== created.id)])
+      void api<ImageryHistoryResponse>(`/farms/${farm.id}/imagery-history`).then(setHistory).catch(() => {})
     } catch (e) {
       setError((e as Error).message)
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function searchScenes() {
+    searchAbortRef.current?.abort()
+    const controller = new AbortController()
+    searchAbortRef.current = controller
+    const seq = ++searchSeqRef.current
+    const reqFarmId = farm.id
+
+    setSearchingScenes(true)
+    setSearchError('')
+    try {
+      const res = await api<SceneSearchResponse>(
+        `/farms/${reqFarmId}/scenes/search`,
+        'POST',
+        {
+          season_id: seasonId || null,
+          start_date: startDate,
+          end_date: endDate,
+        },
+        controller.signal
+      )
+      if (seq !== searchSeqRef.current || activeFarmIdRef.current !== reqFarmId) return
+      setScenes(res.items)
+      setSearchTruncated(Boolean(res.truncated))
+      setSearchPerformed(true)
+      const hist = await api<ImageryHistoryResponse>(`/farms/${reqFarmId}/imagery-history`, 'GET', undefined, controller.signal).catch(() => null)
+      if (hist && seq === searchSeqRef.current && activeFarmIdRef.current === reqFarmId) {
+        setHistory(hist)
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return
+      if (seq === searchSeqRef.current && activeFarmIdRef.current === reqFarmId) {
+        setSearchError((e as Error).message)
+      }
+    } finally {
+      if (seq === searchSeqRef.current && activeFarmIdRef.current === reqFarmId) {
+        setSearchingScenes(false)
+      }
+    }
+  }
+
+  async function analyseSelectedScene(item: {
+    provider: string
+    product: string
+    scene_id: string
+    acquired_at: string
+  }) {
+    setSubmitting(true)
+    setError('')
+    const obsDay = item.acquired_at.slice(0, 10)
+    try {
+      const created = await api<Analysis>(`/farms/${farm.id}/analyses`, 'POST', {
+        season_id: seasonId || null,
+        start_date: obsDay,
+        end_date: obsDay,
+        ...(includeHlsFallback ? { include_hls_fallback: true } : {}),
+        selected_scene: {
+          provider: 'earth-search',
+          product: 'sentinel-2-l2a',
+          scene_id: item.scene_id,
+        },
+      })
+      setActive(created)
+      setAnalyses(prev => [created, ...prev.filter(a => a.id !== created.id)])
+      const hist = await api<ImageryHistoryResponse>(`/farms/${farm.id}/imagery-history`).catch(() => null)
+      if (hist) setHistory(hist)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function openHistoryAnalysis(analysisId: string) {
+    setError('')
+    const cached = analyses.find(a => a.id === analysisId)
+    if (cached) setActive(cached)
+    try {
+      const full = await api<Analysis>(`/analyses/${analysisId}`)
+      setActive(full)
+      setAnalyses(prev => (prev.some(a => a.id === full.id) ? prev.map(a => (a.id === full.id ? full : a)) : [full, ...prev]))
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  function toggleFootprint(sceneId: string, geometry: SceneSearchItem['footprint']) {
+    if (!onFootprintChange) return
+    if (footprint?.sceneId === sceneId) {
+      onFootprintChange(null)
+    } else if (geometry) {
+      onFootprintChange({ sceneId, geometry })
     }
   }
 
@@ -782,6 +969,15 @@ export default function SatelliteAnalysis({
           <Satellite size={17} />
           {submitting ? 'Requesting…' : 'Get satellite image'}
         </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={searchingScenes}
+          onClick={() => void searchScenes()}
+        >
+          <Search size={17} />
+          {searchingScenes ? 'Searching scenes…' : 'Search scenes'}
+        </button>
         <label className="sat-overlay-toggle" style={{ flexBasis: '100%' }}>
           <input
             type="checkbox"
@@ -791,6 +987,105 @@ export default function SatelliteAnalysis({
           Check free 30 m HLS / Landsat backup if Sentinel-2 is cloudy
         </label>
       </form>
+
+      <section className="sat-scene-picker" aria-label="Choose satellite image">
+        <div className="sat-scene-picker-head">
+          <div>
+            <h3>Choose satellite image</h3>
+            <p className="hint">
+              Search available Sentinel-2 passes for the date range above, inspect footprints on the map, or analyse a chosen image.
+            </p>
+          </div>
+          {footprint?.geometry && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => onFootprintChange?.(null)}
+            >
+              Hide footprint
+            </button>
+          )}
+        </div>
+
+        {searchError && (
+          <p role="alert" className="error">
+            {searchError}
+          </p>
+        )}
+
+        {searchTruncated && (
+          <p className="map-note" role="status">
+            Search results reached the page limit and were truncated. Narrow the date window to inspect additional passes.
+          </p>
+        )}
+
+        {searchPerformed && !searchingScenes && scenes.length === 0 && !searchError && (
+          <p className="hint">No Sentinel-2 scenes matched {startDate} to {endDate}.</p>
+        )}
+
+        {!!scenes.length && (
+          <ul className="sat-scene-list">
+            {scenes.map(item => {
+              const isShowingFp = footprint?.sceneId === item.scene_id
+              const isAnalysed = item.analysis_status === 'ready' || item.analysis_status === 'partial'
+              const cloudTxt =
+                item.cloud_cover != null ? `${Math.round(item.cloud_cover)}%` : 'unknown'
+              return (
+                <li key={item.scene_id} className="sat-scene-card">
+                  <div className="sat-scene-meta">
+                    <strong>
+                      {item.product.toUpperCase()} · {formatDate(item.acquired_at)}
+                    </strong>
+                    <small>
+                      Resolution: {item.native_resolution_m} m ·{' '}
+                      <span>Cloud across the satellite scene: {cloudTxt}</span>
+                    </small>
+                    <small className="sat-scene-id">Scene: {item.scene_id}</small>
+                    <div className="sat-scene-badges">
+                      {isAnalysed ? (
+                        <span className="sat-status-pill sat-status-ready">
+                          Already analysed (v{item.existing_boundary_version}) ·{' '}
+                          {item.usable_coverage_fraction != null
+                            ? `${Math.round(item.usable_coverage_fraction * 100)}% usable farm coverage`
+                            : 'coverage calculated'}
+                        </span>
+                      ) : item.analysis_status === 'queued' || item.analysis_status === 'running' ? (
+                        <span className="sat-status-pill sat-status-partial">Processing on active outline…</span>
+                      ) : item.analysis_status === 'no_data' ? (
+                        <span className="sat-status-pill sat-status-no_data">Already checked · No usable data</span>
+                      ) : item.analysis_status === 'failed' ? (
+                        <span className="sat-status-pill sat-status-failed">Previous attempt failed</span>
+                      ) : (
+                        <span className="sat-status-pill">Not analysed for this farm</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="sat-scene-actions">
+                    {item.footprint && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-pressed={isShowingFp}
+                        onClick={() => toggleFootprint(item.scene_id, item.footprint)}
+                      >
+                        <MapIcon size={15} aria-hidden="true" />{' '}
+                        {isShowingFp ? 'Hide footprint' : 'Show footprint'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void analyseSelectedScene(item)}
+                    >
+                      <Satellite size={15} aria-hidden="true" /> Analyse this image
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
 
       {error && (
         <p role="alert" className="error">
@@ -1039,6 +1334,8 @@ export default function SatelliteAnalysis({
                 leftBadgeLabel={leftBadgeLabel}
                 overlayVisible={overlayVisible}
                 overlayOpacity={overlayOpacity}
+                footprint={footprint}
+                onHideFootprint={onFootprintChange ? () => onFootprintChange(null) : undefined}
                 spot={spot}
                 onSelectSpot={selectSpot}
               />
@@ -1161,6 +1458,135 @@ export default function SatelliteAnalysis({
             </div>
           )}
         </div>
+      )}
+
+      {history && (history.analyses.length > 0 || history.discovered_scenes.length > 0) && (
+        <section className="sat-history-panel" aria-labelledby="imagery-history-heading">
+          <div className="sat-scene-picker-head">
+            <div>
+              <h3 id="imagery-history-heading">Imagery history</h3>
+              <p className="hint">
+                Completed analyses retain their original saved boundary version separately from newly discovered catalog scenes.
+              </p>
+            </div>
+          </div>
+
+          {history.analyses.length > 0 && (
+            <div className="sat-history-table-wrap">
+              <h4 className="sat-history-subhead">Analysed imagery</h4>
+              <table className="sat-history-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Source</th>
+                    <th>Analysis status</th>
+                    <th>Usable farm coverage</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.analyses.map(row => (
+                    <tr key={row.id} className={active?.id === row.id ? 'is-active-row' : ''}>
+                      <td>{formatDate(row.observed_at || row.end_date)}</td>
+                      <td>
+                        <span>{row.product}</span>{' '}
+                        <small>(v{row.boundary_version})</small>
+                      </td>
+                      <td>{row.state === 'no_data' ? 'No data' : row.state}</td>
+                      <td>
+                        {row.usable_coverage_fraction != null
+                          ? `${Math.round(row.usable_coverage_fraction * 100)}%`
+                          : '—'}
+                      </td>
+                      <td>
+                        {row.state === 'queued' || row.state === 'running' ? (
+                          <span>Processing…</span>
+                        ) : row.state === 'failed' ? (
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={() =>
+                              row.target_scene_id
+                                ? void analyseSelectedScene({
+                                    provider: 'earth-search',
+                                    product: 'sentinel-2-l2a',
+                                    scene_id: row.target_scene_id,
+                                    acquired_at: row.observed_at || row.end_date,
+                                  })
+                                : void requestImage()
+                            }
+                          >
+                            Retry
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={() => void openHistoryAnalysis(row.id)}
+                          >
+                            Open result
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {history.discovered_scenes.some(d => d.analysis_status === 'not_analysed') && (
+            <div className="sat-history-table-wrap">
+              <h4 className="sat-history-subhead">Discovered scenes (not analysed)</h4>
+              <table className="sat-history-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Source</th>
+                    <th>Analysis status</th>
+                    <th>Usable farm coverage</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.discovered_scenes
+                    .filter(d => d.analysis_status === 'not_analysed')
+                    .map(d => (
+                      <tr key={`${d.boundary_version}-${d.scene_id}`}>
+                        <td>{formatDate(d.acquired_at)}</td>
+                        <td>
+                          <span>{d.product}</span>{' '}
+                          <small>(v{d.boundary_version})</small>
+                        </td>
+                        <td>Not analysed</td>
+                        <td>—</td>
+                        <td>
+                          <div className="sat-history-actions">
+                            <button
+                              type="button"
+                              className="secondary"
+                              onClick={() => void analyseSelectedScene(d)}
+                            >
+                              Analyse
+                            </button>
+                            {d.footprint && (
+                              <button
+                                type="button"
+                                className="text-button"
+                                onClick={() => toggleFootprint(d.scene_id, d.footprint)}
+                              >
+                                {footprint?.sceneId === d.scene_id ? 'Hide footprint' : 'Show footprint'}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
     </section>
   )

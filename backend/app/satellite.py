@@ -62,6 +62,7 @@ class SceneCandidate:
     cloud_cover: float | None
     assets: dict[str, BandAsset]
     quality_meta: dict[str, Any] = field(default_factory=dict)
+    footprint_geojson: dict[str, Any] | None = None
 
 
 class SatelliteProvider(Protocol):
@@ -134,6 +135,33 @@ def _dedup_key(scene_id: str, properties: dict[str, Any], acquired_at: datetime)
     return scene_id
 
 
+def _extract_footprint(feature: dict[str, Any]) -> dict[str, Any] | None:
+    geom = feature.get("geometry")
+    if (
+        isinstance(geom, dict)
+        and geom.get("type") in {"Polygon", "MultiPolygon"}
+        and isinstance(geom.get("coordinates"), list)
+        and geom["coordinates"]
+    ):
+        return {"type": geom["type"], "coordinates": geom["coordinates"]}
+    bbox = feature.get("bbox")
+    if isinstance(bbox, (list, tuple)) and len(bbox) >= 4:
+        try:
+            minx, miny = float(bbox[0]), float(bbox[1])
+            maxx, maxy = float(bbox[2]), float(bbox[3])
+        except (TypeError, ValueError):
+            return None
+        return {
+            "type": "Polygon",
+            "coordinates": [[[minx, miny], [maxx, miny], [maxx, maxy], [minx, maxy], [minx, miny]]],
+        }
+    return None
+
+
+MAX_SEARCH_PAGES = 5
+MAX_SEARCH_RESULTS = 100
+
+
 class EarthSearchProvider:
     """Free Sentinel-2 Level-2A catalog via Element84 Earth Search STAC API."""
 
@@ -150,14 +178,16 @@ class EarthSearchProvider:
         self._client = client
         self.max_retries = max_retries
 
-    def _post_search(self, payload: dict[str, Any]) -> dict[str, Any]:
-        url = f"{self.stac_url}/search"
+    def _request_search(self, method: str, url: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         own_client = self._client is None
         client = self._client or httpx.Client(timeout=30.0)
         try:
             for attempt in range(self.max_retries + 1):
                 try:
-                    response = client.post(url, json=payload)
+                    if method.upper() == "GET":
+                        response = client.get(url)
+                    else:
+                        response = client.post(url, json=payload or {})
                 except httpx.TimeoutException as exc:
                     if attempt < self.max_retries:
                         time.sleep(0.5 * (attempt + 1))
@@ -206,6 +236,181 @@ class EarthSearchProvider:
             if own_client:
                 client.close()
 
+    def _post_search(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._request_search("POST", f"{self.stac_url}/search", payload)
+
+    def _parse_feature(self, feature: dict[str, Any]) -> SceneCandidate | None:
+        if not isinstance(feature, dict):
+            return None
+        scene_id = feature.get("id")
+        if not scene_id:
+            return None
+        properties = feature.get("properties") or {}
+        assets_raw = feature.get("assets") or {}
+        acquired_at = _parse_datetime(properties.get("datetime"))
+
+        resolved: dict[str, BandAsset] = {}
+        for band_name in REQUIRED_BANDS:
+            asset = _resolve_asset(band_name, assets_raw, properties)
+            if asset is None:
+                return None
+            resolved[band_name] = asset
+        for band_name in OPTIONAL_BANDS:
+            asset = _resolve_asset(band_name, assets_raw, properties)
+            if asset is not None:
+                resolved[band_name] = asset
+
+        cloud_raw = properties.get("eo:cloud_cover")
+        cloud_cover = float(cloud_raw) if cloud_raw is not None else None
+        crs = resolved["red"].crs or _extract_crs(properties, {})
+        footprint = _extract_footprint(feature)
+
+        return SceneCandidate(
+            provider=self.name,
+            product=self.product,
+            scene_id=str(scene_id),
+            acquired_at=acquired_at,
+            native_resolution_m=resolved["red"].gsd,
+            crs=crs,
+            cloud_cover=cloud_cover,
+            assets=resolved,
+            quality_meta={
+                "collection": self.product,
+                "cloud_cover_scene_pct": cloud_cover,
+                "crs": crs,
+                "bands": {
+                    name: {
+                        "key": b.key,
+                        "scale": b.scale,
+                        "offset": b.offset,
+                        "nodata": b.nodata,
+                        "gsd": b.gsd,
+                    }
+                    for name, b in resolved.items()
+                },
+            },
+            footprint_geojson=footprint,
+        )
+
+    def resolve_scene_by_id(
+        self,
+        scene_id: str,
+        geometry: dict[str, Any] | None = None,
+    ) -> SceneCandidate | None:
+        """Resolve a single authoritative scene from the STAC catalog by its immutable scene ID."""
+        payload: dict[str, Any] = {
+            "collections": [self.product],
+            "ids": [scene_id],
+            "limit": 5,
+        }
+        data = self._post_search(payload)
+        for feature in data.get("features") or []:
+            candidate = self._parse_feature(feature)
+            if candidate is not None and candidate.scene_id == scene_id:
+                return candidate
+        return None
+
+    def search_scenes_with_meta(
+        self,
+        geometry: dict[str, Any],
+        start_date: date,
+        end_date: date,
+        max_cloud_cover: float = 100.0,
+        limit: int = 20,
+        *,
+        max_pages: int = MAX_SEARCH_PAGES,
+        max_results: int = MAX_SEARCH_RESULTS,
+    ) -> tuple[list[SceneCandidate], dict[str, Any]]:
+        """Search scenes following STAC next pagination links within bounded page/result budgets."""
+        payload: dict[str, Any] = {
+            "collections": [self.product],
+            "intersects": geometry,
+            "datetime": f"{start_date.isoformat()}T00:00:00Z/{end_date.isoformat()}T23:59:59Z",
+            "limit": min(limit, max_results),
+        }
+        if max_cloud_cover < 100.0:
+            payload["query"] = {"eo:cloud_cover": {"lte": max_cloud_cover}}
+
+        deduped: dict[str, tuple[SceneCandidate, str]] = {}
+        seen_ids: set[str] = set()
+        pages_fetched = 0
+        truncated = False
+        limit_reason: str | None = None
+
+        next_method = "POST"
+        next_url = f"{self.stac_url}/search"
+        next_body: dict[str, Any] | None = payload
+
+        while next_url and pages_fetched < max(1, max_pages):
+            data = self._request_search(next_method, next_url, next_body)
+            pages_fetched += 1
+            for feature in data.get("features") or []:
+                raw_id = feature.get("id") if isinstance(feature, dict) else None
+                if not raw_id or raw_id in seen_ids:
+                    continue
+                seen_ids.add(str(raw_id))
+                candidate = self._parse_feature(feature)
+                if candidate is None:
+                    if len(seen_ids) >= max_results:
+                        truncated = True
+                        limit_reason = "max_results"
+                        break
+                    continue
+
+                properties = feature.get("properties") or {}
+                key = _dedup_key(candidate.scene_id, properties, candidate.acquired_at)
+                existing = deduped.get(key)
+                if existing is None or candidate.scene_id > existing[0].scene_id:
+                    deduped[key] = (candidate, key)
+
+                if len(seen_ids) >= max_results:
+                    truncated = True
+                    limit_reason = "max_results"
+                    break
+
+            if truncated:
+                break
+
+            next_link = next(
+                (lnk for lnk in (data.get("links") or []) if isinstance(lnk, dict) and lnk.get("rel") == "next" and lnk.get("href")),
+                None,
+            )
+            if not next_link:
+                next_url = ""
+                break
+            if pages_fetched >= max(1, max_pages):
+                truncated = True
+                limit_reason = "max_pages"
+                break
+
+            next_url = str(next_link["href"])
+            link_method = str(next_link.get("method") or "GET").upper()
+            if link_method == "POST":
+                next_method = "POST"
+                link_body = next_link.get("body") if isinstance(next_link.get("body"), dict) else {}
+                if next_link.get("merge"):
+                    next_body = {**payload, **link_body}
+                else:
+                    next_body = link_body or payload
+            else:
+                next_method = "GET"
+                next_body = None
+
+        items = sorted(
+            (pair[0] for pair in deduped.values()),
+            key=lambda s: (
+                s.cloud_cover if s.cloud_cover is not None else 100.0,
+                -s.acquired_at.timestamp(),
+                s.scene_id,
+            ),
+        )
+        return items, {
+            "truncated": truncated,
+            "limit_reason": limit_reason,
+            "pages_fetched": pages_fetched,
+            "total_seen": len(seen_ids),
+        }
+
     def search_scenes(
         self,
         geometry: dict[str, Any],
@@ -214,87 +419,11 @@ class EarthSearchProvider:
         max_cloud_cover: float = 100.0,
         limit: int = 20,
     ) -> list[SceneCandidate]:
-        payload: dict[str, Any] = {
-            "collections": [self.product],
-            "intersects": geometry,
-            "datetime": f"{start_date.isoformat()}T00:00:00Z/{end_date.isoformat()}T23:59:59Z",
-            "limit": limit,
-        }
-        if max_cloud_cover < 100.0:
-            payload["query"] = {"eo:cloud_cover": {"lte": max_cloud_cover}}
-
-        data = self._post_search(payload)
-        deduped: dict[str, SceneCandidate] = {}
-        seen_ids: set[str] = set()
-
-        for feature in data["features"]:
-            if not isinstance(feature, dict):
-                continue
-            scene_id = feature.get("id")
-            if not scene_id or scene_id in seen_ids:
-                continue
-            seen_ids.add(scene_id)
-
-            properties = feature.get("properties") or {}
-            assets_raw = feature.get("assets") or {}
-            acquired_at = _parse_datetime(properties.get("datetime"))
-
-            resolved: dict[str, BandAsset] = {}
-            missing = False
-            for band_name in REQUIRED_BANDS:
-                asset = _resolve_asset(band_name, assets_raw, properties)
-                if asset is None:
-                    missing = True
-                    break
-                resolved[band_name] = asset
-            if missing:
-                continue
-            for band_name in OPTIONAL_BANDS:
-                asset = _resolve_asset(band_name, assets_raw, properties)
-                if asset is not None:
-                    resolved[band_name] = asset
-
-            cloud_raw = properties.get("eo:cloud_cover")
-            cloud_cover = float(cloud_raw) if cloud_raw is not None else None
-            crs = resolved["red"].crs or _extract_crs(properties, {})
-
-            candidate = SceneCandidate(
-                provider=self.name,
-                product=self.product,
-                scene_id=str(scene_id),
-                acquired_at=acquired_at,
-                native_resolution_m=resolved["red"].gsd,
-                crs=crs,
-                cloud_cover=cloud_cover,
-                assets=resolved,
-                quality_meta={
-                    "collection": self.product,
-                    "cloud_cover_scene_pct": cloud_cover,
-                    "crs": crs,
-                    "bands": {
-                        name: {
-                            "key": b.key,
-                            "scale": b.scale,
-                            "offset": b.offset,
-                            "nodata": b.nodata,
-                            "gsd": b.gsd,
-                        }
-                        for name, b in resolved.items()
-                    },
-                },
-            )
-
-            key = _dedup_key(candidate.scene_id, properties, acquired_at)
-            existing = deduped.get(key)
-            if existing is None or candidate.scene_id > existing.scene_id:
-                deduped[key] = candidate
-
-        # Evaluate clearest scenes first, breaking ties by newest acquisition time.
-        return sorted(
-            deduped.values(),
-            key=lambda s: (
-                s.cloud_cover if s.cloud_cover is not None else 100.0,
-                -s.acquired_at.timestamp(),
-                s.scene_id,
-            ),
+        items, _meta = self.search_scenes_with_meta(
+            geometry=geometry,
+            start_date=start_date,
+            end_date=end_date,
+            max_cloud_cover=max_cloud_cover,
+            limit=limit,
         )
+        return items

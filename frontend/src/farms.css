@@ -888,4 +888,100 @@
   .print-notes-cell { min-width: 130px; }
 }
 
+/* Scene picker, imagery history, footprint indicator & evidence details */
+.sat-scene-picker,
+.sat-history-panel {
+  margin-top: 18px;
+  border-top: 1px solid #e3ebe0;
+  padding-top: 16px;
+  display: grid;
+  gap: 12px;
+}
+.sat-scene-picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.sat-scene-picker-head h3,
+.sat-history-subhead { margin: 0 0 4px; color: #193e30; }
+.sat-scene-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.sat-scene-card {
+  background: #f8faf6;
+  border: 1px solid #d9e4d3;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.sat-scene-meta { display: grid; gap: 4px; min-width: 0; flex: 1 1 240px; }
+.sat-scene-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.sat-scene-actions,
+.sat-history-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sat-history-table-wrap { overflow-x: auto; display: grid; gap: 8px; }
+.sat-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: #fcfdf9;
+  border: 1px solid #dce6d7;
+  border-radius: 10px;
+}
+.sat-history-table th,
+.sat-history-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e6ece1;
+  text-align: left;
+  vertical-align: middle;
+}
+.sat-history-table th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: #5b7061;
+  background: #f4f7f1;
+}
+.sat-history-table tr.is-active-row { background: #edf6ef; }
+.footprint-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #eef6f8;
+  border: 1px solid #b8d8e0;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #0f4c5c;
+}
+.footprint-swatch {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 3px dashed #0f4c5c;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.zone-evidence-meta {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #e3ebe0;
+  font-size: 12px;
+}
+.zone-evidence-meta dt { font-weight: 700; color: #2b4a3b; }
+.zone-evidence-meta dd { margin: 2px 0 0; color: #546657; }
+
 

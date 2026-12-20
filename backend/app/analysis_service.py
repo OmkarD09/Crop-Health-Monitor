@@ -44,16 +44,18 @@ def _upsert_observation(
     crs: str | None,
     cloud_cover: float | None,
     quality_meta: dict[str, Any],
+    footprint: dict[str, Any] | None = None,
 ) -> UUID:
     row = conn.execute(
         """
         INSERT INTO observations (
-            provider, product, scene_id, acquired_at, native_resolution_m, crs, cloud_cover, quality_meta
+            provider, product, scene_id, acquired_at, native_resolution_m, crs, cloud_cover, quality_meta, footprint
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (provider, product, scene_id) DO UPDATE SET
-            cloud_cover = EXCLUDED.cloud_cover,
-            quality_meta = EXCLUDED.quality_meta
+            cloud_cover = COALESCE(EXCLUDED.cloud_cover, observations.cloud_cover),
+            quality_meta = EXCLUDED.quality_meta,
+            footprint = COALESCE(EXCLUDED.footprint, observations.footprint)
         RETURNING id
         """,
         (
@@ -65,6 +67,7 @@ def _upsert_observation(
             crs,
             cloud_cover,
             Jsonb(quality_meta),
+            Jsonb(footprint) if footprint is not None else None,
         ),
     ).fetchone()
     return row["id"]
@@ -81,6 +84,7 @@ def _upsert_s2_observation(conn, scene: SceneCandidate) -> UUID:
         crs=scene.crs,
         cloud_cover=scene.cloud_cover,
         quality_meta=scene.quality_meta,
+        footprint=getattr(scene, "footprint_geojson", None),
     )
 
 
@@ -250,7 +254,8 @@ def run_analysis(
             UPDATE analyses
             SET state = 'running', started_at = now()
             WHERE id = %s AND state IN ('queued', 'running')
-            RETURNING id, farm_id, boundary_version, start_date, end_date, field_area_m2, summary
+            RETURNING id, farm_id, boundary_version, start_date, end_date, field_area_m2,
+                      summary, target_provider, target_product, target_scene_id
             """,
             (analysis_id,),
         ).fetchone()
@@ -277,6 +282,7 @@ def run_analysis(
             return
 
     job_summary = job["summary"] or {}
+    target_scene_id = job.get("target_scene_id") or job_summary.get("target_scene_id")
     cloud_limit = float(job_summary.get("cloud_cover_max", 90))
     include_sources = list(job_summary.get("include_sources") or (DEFAULT_SOURCES if evaluate_extras else ["sentinel-2"]))
     if not evaluate_extras and radar_provider is None:
@@ -290,26 +296,70 @@ def run_analysis(
     chosen_scene: SceneCandidate | None = None
     chosen_result: ProcessedScene | None = None
     intersecting_scenes: list[SceneCandidate] = []
+    targeted_candidate: SceneCandidate | None = None
     s2_error: ProviderError | None = None
     s2_reason: str | None = None
 
     if "sentinel-2" in include_sources:
         try:
-            candidates = sat_provider.search_scenes(
-                geometry=polygon_geojson,
-                start_date=job["start_date"],
-                end_date=job["end_date"],
-                max_cloud_cover=cloud_limit,
-            )
-            for scene in candidates[:MAX_CANDIDATES_PER_JOB]:
-                result = process_scene_for_farm(scene, polygon_geojson, field_area_m2)
-                if result is None:
-                    continue
-                intersecting_scenes.append(scene)
-                if result.coverage_fraction > 0.0:
-                    chosen_scene = scene
-                    chosen_result = result
-                    break
+            if target_scene_id:
+                resolved_scene: SceneCandidate | None = None
+                if hasattr(sat_provider, "resolve_scene_by_id"):
+                    resolved_scene = sat_provider.resolve_scene_by_id(target_scene_id, polygon_geojson)
+                if resolved_scene is None:
+                    if hasattr(sat_provider, "search_scenes_with_meta"):
+                        candidates, _meta = sat_provider.search_scenes_with_meta(
+                            geometry=polygon_geojson,
+                            start_date=job["start_date"],
+                            end_date=job["end_date"],
+                            max_cloud_cover=100.0,
+                        )
+                    else:
+                        candidates = sat_provider.search_scenes(
+                            geometry=polygon_geojson,
+                            start_date=job["start_date"],
+                            end_date=job["end_date"],
+                            max_cloud_cover=100.0,
+                        )
+                    resolved_scene = next((s for s in candidates if s.scene_id == target_scene_id), None)
+
+                if resolved_scene is None:
+                    raise ProviderError(
+                        "selected_scene_unavailable",
+                        f"Selected satellite scene '{target_scene_id}' is unavailable from the catalog.",
+                    )
+
+                targeted_candidate = resolved_scene
+                result = process_scene_for_farm(resolved_scene, polygon_geojson, field_area_m2)
+                if result is not None:
+                    intersecting_scenes.append(resolved_scene)
+                    if result.coverage_fraction > 0.0:
+                        chosen_scene = resolved_scene
+                        chosen_result = result
+            else:
+                if hasattr(sat_provider, "search_scenes_with_meta"):
+                    candidates, _meta = sat_provider.search_scenes_with_meta(
+                        geometry=polygon_geojson,
+                        start_date=job["start_date"],
+                        end_date=job["end_date"],
+                        max_cloud_cover=cloud_limit,
+                    )
+                else:
+                    candidates = sat_provider.search_scenes(
+                        geometry=polygon_geojson,
+                        start_date=job["start_date"],
+                        end_date=job["end_date"],
+                        max_cloud_cover=cloud_limit,
+                    )
+                for scene in candidates[:MAX_CANDIDATES_PER_JOB]:
+                    result = process_scene_for_farm(scene, polygon_geojson, field_area_m2)
+                    if result is None:
+                        continue
+                    intersecting_scenes.append(scene)
+                    if result.coverage_fraction > 0.0:
+                        chosen_scene = scene
+                        chosen_result = result
+                        break
             if chosen_scene is not None and chosen_result is not None:
                 s2_state = "ready" if chosen_result.coverage_fraction >= 0.95 else "partial"
                 sources_status["sentinel-2"] = {
@@ -322,13 +372,14 @@ def run_analysis(
                     "indices": ["ndvi", *[l.layer_key for l in chosen_result.extra_layers]],
                 }
             else:
-                s2_reason = "cloud_or_shadow" if intersecting_scenes else "no_scenes_in_window"
+                s2_reason = "cloud_or_shadow" if (intersecting_scenes or targeted_candidate is not None) else "no_scenes_in_window"
                 sources_status["sentinel-2"] = {
                     "source": "sentinel-2",
                     "status": "no_data",
                     "resolution_m": 10.0,
                     "reason": s2_reason,
-                    "note": "No clear Sentinel-2 pixels covered this field in the date window.",
+                    **({"scene_id": target_scene_id} if target_scene_id else {}),
+                    "note": "No clear Sentinel-2 pixels covered this field in the selected scene or date window.",
                 }
         except ProviderError as exc:
             s2_error = exc
@@ -337,6 +388,7 @@ def run_analysis(
                 "status": "failed",
                 "resolution_m": 10.0,
                 "reason": exc.code,
+                **({"scene_id": target_scene_id} if target_scene_id else {}),
                 "note": exc.message,
             }
         except Exception:
@@ -346,6 +398,7 @@ def run_analysis(
                 "status": "failed",
                 "resolution_m": 10.0,
                 "reason": "processing_error",
+                **({"scene_id": target_scene_id} if target_scene_id else {}),
                 "note": s2_error.message,
             }
 
@@ -383,8 +436,8 @@ def run_analysis(
         and hls_result.layer is not None
     )
 
-    # Pure failure when primary optical failed and no fallback/radar layers exist.
-    if chosen_result is None and s2_error is not None and not radar_has_layers and not hls_has_layers:
+    # Pure failure when primary optical failed and either a specific scene was targeted or no fallback/radar layers exist.
+    if chosen_result is None and s2_error is not None and (target_scene_id or (not radar_has_layers and not hls_has_layers)):
         with connect(row_factory=dict_row) as conn:
             conn.execute(
                 """
@@ -416,8 +469,9 @@ def run_analysis(
         ] or [{"provider": sat_provider.name, "product": sat_provider.product, "observed_at": None, "reason": reason}]
 
         with connect(row_factory=dict_row) as conn:
-            if intersecting_scenes:
-                obs_id = _upsert_s2_observation(conn, intersecting_scenes[0])
+            checked_list = intersecting_scenes[:3] if intersecting_scenes else ([targeted_candidate] if targeted_candidate else [])
+            for checked_scene in checked_list:
+                obs_id = _upsert_s2_observation(conn, checked_scene)
                 conn.execute(
                     """
                     INSERT INTO analysis_observations (analysis_id, observation_id, role)
@@ -426,6 +480,9 @@ def run_analysis(
                     """,
                     (analysis_id, obs_id),
                 )
+            no_data_summary = {"reason": reason, "advisory": advisory, "sources": sources_meta}
+            if target_scene_id:
+                no_data_summary["target_scene_id"] = target_scene_id
             conn.execute(
                 """
                 UPDATE analyses
@@ -437,7 +494,7 @@ def run_analysis(
                 (
                     field_area_m2,
                     field_area_m2,
-                    Jsonb({"reason": reason, "advisory": advisory, "sources": sources_meta}),
+                    Jsonb(no_data_summary),
                     Jsonb(sources_status),
                     analysis_id,
                 ),
@@ -509,6 +566,16 @@ def run_analysis(
                 """
                 INSERT INTO analysis_observations (analysis_id, observation_id, role)
                 VALUES (%s, %s, 'primary')
+                ON CONFLICT DO NOTHING
+                """,
+                (analysis_id, obs_id),
+            )
+        elif targeted_candidate is not None:
+            obs_id = _upsert_s2_observation(conn, targeted_candidate)
+            conn.execute(
+                """
+                INSERT INTO analysis_observations (analysis_id, observation_id, role)
+                VALUES (%s, %s, 'checked_no_data')
                 ON CONFLICT DO NOTHING
                 """,
                 (analysis_id, obs_id),

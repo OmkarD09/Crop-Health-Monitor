@@ -60,6 +60,68 @@ export type SourceEvaluation = {
   pair_note?: string
   adequacy?: { pure_unmixed_pixels: number; min_required_pixels: number; adequate: boolean }
 }
+export type GeoJsonFootprint = {
+  type: 'Polygon' | 'MultiPolygon'
+  coordinates: unknown
+}
+export type SceneSearchItem = {
+  provider: 'earth-search'
+  product: 'sentinel-2-l2a'
+  scene_id: string
+  acquired_at: string
+  native_resolution_m: number
+  crs: string | null
+  cloud_cover: number | null
+  footprint: GeoJsonFootprint | null
+  analysis_status?: AnalysisState | 'not_analysed'
+  existing_analysis_id?: string | null
+  existing_boundary_version?: number | null
+  usable_coverage_fraction?: number | null
+}
+export type SceneSearchResponse = {
+  farm_id?: string
+  boundary_version?: number
+  truncated: boolean
+  limit_reason: string | null
+  pages_fetched: number
+  items: SceneSearchItem[]
+}
+export type DiscoveredSceneHistoryItem = {
+  provider: string
+  product: string
+  scene_id: string
+  acquired_at: string
+  native_resolution_m: number
+  crs: string | null
+  cloud_cover: number | null
+  footprint: GeoJsonFootprint | null
+  boundary_version: number
+  first_discovered_at: string
+  last_seen_at: string
+  analysis_status: AnalysisState | 'not_analysed'
+  analysis_id: string | null
+  usable_coverage_fraction: number | null
+}
+export type ImageryHistoryResponse = {
+  farm_id: string
+  active_boundary_version: number
+  discovered_scenes: DiscoveredSceneHistoryItem[]
+  analyses: {
+    id: string
+    boundary_version: number
+    season_id: string | null
+    start_date: string
+    end_date: string
+    state: AnalysisState
+    target_scene_id: string | null
+    primary_scene_id: string | null
+    observed_at: string | null
+    product: string
+    usable_coverage_fraction: number | null
+    error: string | null
+    created_at: string
+  }[]
+}
 export type Analysis = {
   id: string
   farm_id: string
@@ -69,6 +131,8 @@ export type Analysis = {
   end_date: string
   state: AnalysisState
   algorithm_version: string
+  target_scene_id?: string | null
+  reused?: boolean
   coverage_fraction: number
   valid_area_m2: number
   unknown_area_m2: number
@@ -400,15 +464,19 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
   }
   return response.json() as Promise<T>
 }
-export async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
+export async function api<T>(path: string, method = 'GET', data?: unknown, signal?: AbortSignal): Promise<T> {
   let response: Response
+  const reqSignal = signal ? AbortSignal.any([AbortSignal.timeout(15000), signal]) : AbortSignal.timeout(15000)
   try {
     response = await fetch('/api' + path, {
-      method, credentials: 'same-origin', signal: AbortSignal.timeout(15000),
+      method, credentials: 'same-origin', signal: reqSignal,
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
       ...(data !== undefined ? { body: JSON.stringify(data) } : {}),
     })
-  } catch { throw new ApiError(0, 'Could not reach the app. Check the connection and try again.') }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err
+    throw new ApiError(0, 'Could not reach the app. Check the connection and try again.')
+  }
   if (!response.ok) {
     if (response.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event('session-expired'))
     let message = 'Something went wrong. Please try again.'

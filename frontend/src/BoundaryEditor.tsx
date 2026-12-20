@@ -4,14 +4,18 @@ import { api, acres, hectares, type Boundary, type Farm, type Point } from './ap
 
 export default function BoundaryEditor({
   farm,
+  initialPoints,
   onSaved,
   onCancel,
 }: {
   farm?: Farm
+  initialPoints?: Point[]
   onSaved: (farm: Farm) => void
   onCancel: () => void
 }) {
-  const [points, setPoints] = useState<Point[]>(farm ? farm.boundary.coordinates[0].slice(0, -1) : [])
+  const [points, setPoints] = useState<Point[]>(
+    farm ? farm.boundary.coordinates[0].slice(0, -1) : (initialPoints || [])
+  )
   const [mode, setMode] = useState<MapEditMode>('explore')
   const drawSnapshotRef = useRef<Point[] | null>(null)
   const [name, setName] = useState('')

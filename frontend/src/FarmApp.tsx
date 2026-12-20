@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -24,6 +24,7 @@ import {
   type FarmTimeline,
   type Lang,
   type MonitoringStatus,
+  type Point,
   type Season,
   type User,
   type Version,
@@ -31,14 +32,16 @@ import {
   type ZonesPayload,
 } from './api'
 import { TAB_ORDER, UI_COPY, type AppTab } from './i18n'
-import FarmMap from './FarmMap'
-import BoundaryEditor from './BoundaryEditor'
-import SatelliteAnalysis from './SatelliteAnalysis'
-import InspectionZones from './InspectionZones'
-import AiEvaluation from './AiEvaluation'
-import WeatherMonitoring from './WeatherMonitoring'
+import FarmMap, { type SceneFootprintOverlay } from './FarmMap'
 import HomeView from './HomeView'
-import ProfileView from './ProfileView'
+
+const SatelliteAnalysis = lazy(() => import('./SatelliteAnalysis'))
+const InspectionZones = lazy(() => import('./InspectionZones'))
+const BoundaryEditor = lazy(() => import('./BoundaryEditor'))
+const AiEvaluation = lazy(() => import('./AiEvaluation'))
+const WeatherMonitoring = lazy(() => import('./WeatherMonitoring'))
+const ProfileView = lazy(() => import('./ProfileView'))
+const ExploreArea = lazy(() => import('./ExploreArea'))
 
 function AccountForm({ onUser }: { onUser: (u: User) => void }) {
   const [register, setRegister] = useState(false)
@@ -187,6 +190,7 @@ function FarmDetail({
   const [addSeason, setAddSeason] = useState(false)
   const [farmAnalyses, setFarmAnalyses] = useState<Analysis[]>([])
   const [activeAnalysis, setActiveAnalysis] = useState<Analysis | null>(null)
+  const [previewFootprint, setPreviewFootprint] = useState<SceneFootprintOverlay | null>(null)
 
   const handleAnalysesChange = useCallback(
     (items: Analysis[], current: Analysis | null) => {
@@ -247,7 +251,12 @@ function FarmDetail({
             <h2>Field boundary</h2>
             <span>Version {version}</span>
           </div>
-          <FarmMap key={farm.id + '-' + version} points={boundary.coordinates[0].slice(0, -1)} />
+          <FarmMap
+            key={farm.id + '-' + version}
+            points={boundary.coordinates[0].slice(0, -1)}
+            footprint={previewFootprint}
+            onHideFootprint={() => setPreviewFootprint(null)}
+          />
           <div className="detail-bottom">
             <div>
               <p className="eyebrow">FIELD AREA</p>
@@ -328,15 +337,23 @@ function FarmDetail({
           )}
         </aside>
       </div>
-      <SatelliteAnalysis farm={farm} versions={versions} onAnalysesChange={handleAnalysesChange} />
-      <InspectionZones
-        farm={farm}
-        analyses={farmAnalyses}
-        activeAnalysis={activeAnalysis}
-        lang={lang}
-        onVisitsChange={onVisitsChange}
-        onZonesChange={onZonesSync}
-      />
+      <Suspense fallback={<p className="loading" role="status">Loading satellite workspace…</p>}>
+        <SatelliteAnalysis
+          farm={farm}
+          versions={versions}
+          footprint={previewFootprint}
+          onFootprintChange={setPreviewFootprint}
+          onAnalysesChange={handleAnalysesChange}
+        />
+        <InspectionZones
+          farm={farm}
+          analyses={farmAnalyses}
+          activeAnalysis={activeAnalysis}
+          lang={lang}
+          onVisitsChange={onVisitsChange}
+          onZonesChange={onZonesSync}
+        />
+      </Suspense>
     </div>
   )
 }
@@ -351,6 +368,8 @@ export default function FarmApp() {
   const [activeTab, setActiveTab] = useState<AppTab>('home')
   const [editor, setEditor] = useState(false)
   const [editing, setEditing] = useState<Farm | undefined>()
+  const [draftPoints, setDraftPoints] = useState<Point[] | undefined>()
+  const [exploreMode, setExploreMode] = useState(false)
   const [busy, setBusy] = useState(false)
   const [farmsLoaded, setFarmsLoaded] = useState(false)
 
@@ -550,6 +569,8 @@ export default function FarmApp() {
   function saved(f: Farm) {
     setSelected(f)
     setEditor(false)
+    setExploreMode(false)
+    setDraftPoints(undefined)
     setActiveTab('my-farm')
     void loadFarms()
     setRefreshKey(n => n + 1)
@@ -581,6 +602,7 @@ export default function FarmApp() {
 
   function switchTab(next: AppTab) {
     setEditor(false)
+    setExploreMode(false)
     setActiveTab(next)
     if (next === 'my-farm' && !selected && farms[0]) {
       void openFarm(farms[0].id)
@@ -691,7 +713,7 @@ export default function FarmApp() {
         <div className="farmer-tabs-shell">
           <div className="farmer-tabs" role="tablist" aria-label="Farmer navigation">
             {TAB_ORDER.map((tabId, idx) => {
-              const isSelected = activeTab === tabId && !editor
+              const isSelected = activeTab === tabId && !editor && !exploreMode
               const meta = copy.tabs[tabId]
               return (
                 <button
@@ -756,11 +778,31 @@ export default function FarmApp() {
             </p>
           ) : editor ? (
             <main className="farm-main" id="main-content">
-              <BoundaryEditor
-                farm={editing}
-                onSaved={saved}
-                onCancel={() => setEditor(false)}
-              />
+              <Suspense fallback={<p className="loading" role="status">Loading editor…</p>}>
+                <BoundaryEditor
+                  farm={editing}
+                  initialPoints={draftPoints}
+                  onSaved={saved}
+                  onCancel={() => {
+                    setEditor(false)
+                    setDraftPoints(undefined)
+                  }}
+                />
+              </Suspense>
+            </main>
+          ) : exploreMode ? (
+            <main className="farm-main" id="main-content">
+              <Suspense fallback={<p className="loading" role="status">Loading explorer…</p>}>
+                <ExploreArea
+                  onSaveAsFarm={pts => {
+                    setEditing(undefined)
+                    setDraftPoints(pts)
+                    setExploreMode(false)
+                    setEditor(true)
+                  }}
+                  onClose={() => setExploreMode(false)}
+                />
+              </Suspense>
             </main>
           ) : (
             <main className="farm-main" id="main-content">
@@ -783,8 +825,10 @@ export default function FarmApp() {
                     onOpenFarm={id => void openFarm(id)}
                     onAddFarm={() => {
                       setEditing(undefined)
+                      setDraftPoints(undefined)
                       setEditor(true)
                     }}
+                    onExploreArea={() => setExploreMode(true)}
                     onLoadMore={() => void loadFarms(true)}
                     onNavigate={switchTab}
                   />
@@ -841,14 +885,16 @@ export default function FarmApp() {
                           </label>
                         </div>
                       )}
-                      <WeatherMonitoring
-                        farm={activeFarm}
-                        activeAnalysis={activeAnalysis}
-                        lang={lang}
-                        alertsEnabled={user.alerts_enabled}
-                        refreshKey={refreshKey}
-                        onSync={handleWeatherSync}
-                      />
+                      <Suspense fallback={<p className="loading" role="status">Loading alerts…</p>}>
+                        <WeatherMonitoring
+                          farm={activeFarm}
+                          activeAnalysis={activeAnalysis}
+                          lang={lang}
+                          alertsEnabled={user.alerts_enabled}
+                          refreshKey={refreshKey}
+                          onSync={handleWeatherSync}
+                        />
+                      </Suspense>
                     </>
                   ) : (
                     renderEmptyOnboarding()
@@ -877,13 +923,15 @@ export default function FarmApp() {
                           </label>
                         </div>
                       )}
-                      <AiEvaluation
-                        farm={activeFarm}
-                        activeAnalysis={activeAnalysis}
-                        lang={lang}
-                        readAloudEnabled={user.read_aloud}
-                        onGoToMyFarm={() => switchTab('my-farm')}
-                      />
+                      <Suspense fallback={<p className="loading" role="status">Loading AI tools…</p>}>
+                        <AiEvaluation
+                          farm={activeFarm}
+                          activeAnalysis={activeAnalysis}
+                          lang={lang}
+                          readAloudEnabled={user.read_aloud}
+                          onGoToMyFarm={() => switchTab('my-farm')}
+                        />
+                      </Suspense>
                     </>
                   ) : (
                     renderEmptyOnboarding()
@@ -893,16 +941,18 @@ export default function FarmApp() {
 
               {activeTab === 'profile' && (
                 <div role="tabpanel" id="panel-profile" aria-labelledby="tab-profile">
-                  <ProfileView
-                    user={user}
-                    lang={lang}
-                    farmsCount={total || farms.length}
-                    savingPrefs={savingPrefs}
-                    prefsMessage={prefsMessage}
-                    busy={busy}
-                    onUpdatePreferences={updatePreferences}
-                    onLogout={logout}
-                  />
+                  <Suspense fallback={<p className="loading" role="status">Loading profile…</p>}>
+                    <ProfileView
+                      user={user}
+                      lang={lang}
+                      farmsCount={total || farms.length}
+                      savingPrefs={savingPrefs}
+                      prefsMessage={prefsMessage}
+                      busy={busy}
+                      onUpdatePreferences={updatePreferences}
+                      onLogout={logout}
+                    />
+                  </Suspense>
                 </div>
               )}
             </main>
