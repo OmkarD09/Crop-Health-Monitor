@@ -1,30 +1,74 @@
 # Crop Health Monitor
 
-**Where should I walk first?** A farmer marks a field once. The planned app will compare usable satellite observations, highlight patches that changed and explain what to check on the ground. A green-looking field can still contain unusual patches.
+A web app for tracking changes in a farm field using free satellite imagery. A farmer draws their field boundary once, browses available satellite scenes over time, compares before-and-after maps, and gets a short list of changed patches worth walking to first.
 
-**Stage as of 17 December 2026** — Local development tools and PostGIS work. We have a clickable design and a separate research preview. This repository does not yet serve a web page or a farm API. The first working milestone is a saved boundary, its area and a dated Sentinel-2 view.
+The interface is available in English, Marathi (मराठी), and Hindi (हिन्दी), and works on both desktop and phone screens.
 
-## Joining the team
+## What it does
 
-If you received the handoff ZIP, extract it first. The `Crop Health Monitor` folder contains the setup snapshot. The separate `Preview/Field comparison.html` runs offline. The ZIP omits Git history, passwords, installed packages and the raw research downloads. Use the shared Git repository for collaboration once the setup snapshot is published.
+- **Field boundaries:** Draw, edit, or search for a farm boundary on street, satellite, or hybrid maps (`>= 3` corners, stored in PostGIS).
+- **Satellite imagery & scene picker:** Searches live Sentinel-2 optical scenes (Earth Search STAC) and Sentinel-1 radar scenes (Planetary Computer), stores discovery history per farm, shows scene footprints on the map, and supports optional 30 m HLS/Landsat fallback when optical scenes are cloudy.
+- **Change comparison & inspection patches:** Compares two dates side by side, flags changed areas as non-overlapping inspection zones, separates water overlays, and lets you print a walk sheet for the field.
+- **Field visits & weather:** Records field visits separately from later satellite recovery, pulls local weather forecasts from Open-Meteo (with offline fallback), and tracks deduplicated monitoring alerts.
+- **Grounded Q&A:** Answers questions about a farm's latest numbers in English, Marathi, or Hindi using deterministic templates by default (optional local Ollama support).
+- **Honest status:** Unusual satellite signals are flagged as spots to inspect—not confirmed disease diagnoses.
 
-1. Read [Project status](docs/STATUS.md) for what exists, evidence and the next unassigned tasks.
-2. Follow [Windows setup](docs/SETUP.md). A successful setup ends with a database query and dependency checks.
-3. Explore the [phone prototype](https://www.figma.com/proto/vUVl6E3H2qPKFDtZHDAh6b/Crop-Health-Monitor?node-id=2-2&starting-point-node-id=2%3A2&scaling=scale-down) or [desktop prototype](https://www.figma.com/proto/vUVl6E3H2qPKFDtZHDAh6b/Crop-Health-Monitor?node-id=2-12&starting-point-node-id=2%3A12&scaling=scale-down). Both use sample readings.
-4. Read the [ten development phases](docs/ROADMAP.md), claim a task on the [Phase 1 board](docs/STATUS.md#phase-1-task-board) and follow [the contribution guide](CONTRIBUTING.md).
+## Quick start
 
-## Where to find answers
+Prerequisites (Windows PowerShell): Python 3.12, Node.js, and Docker Desktop with Linux containers. See [docs/SETUP.md](docs/SETUP.md) for full first-time installation steps.
 
-| Question | Document |
-|---|---|
-| What can a farmer do in the proposed app? | [Product and screens](docs/PRODUCT.md) |
-| How do the frontend, API, database and analysis fit together? | [Architecture](docs/ARCHITECTURE.md) |
-| What should a request or response look like? | [Proposed API](docs/API.md) |
-| How should farm data be stored? | [Proposed database](docs/DATABASE.md) |
-| What do the satellites, indices and map colours mean? | [Satellite analysis](docs/SATELLITES.md) |
-| What did the 204-band experiment actually measure? | [Research preview](docs/RESEARCH.md) |
-| How will we test a change and check a field alert? | [Testing and validation](docs/TESTING.md) |
-| Why did we choose this approach? | [Decision log](docs/DECISIONS.md) |
-| What changed, and when? | [Changelog](CHANGELOG.md) |
+### Option 1: Offline demo (no internet or real farm data needed)
 
-**Project constraints** — Keep the student prototype within ₹0 of additional spend. Keep the earlier CropMonitor project independent. Keep real farm boundaries, credentials and imagery out of Git. Never present an unusual signal as a confirmed diagnosis.
+Runs the full app on a temporary PostGIS database with synthetic coordinates, synthetic imagery, and local mock servers:
+
+```powershell
+.\demo_offline.ps1
+```
+
+Once ready, open `http://127.0.0.1:5174` and sign in with the demo credentials printed in the terminal. Press `Ctrl+C` to stop and clean up the temporary database.
+
+### Option 2: Full local stack
+
+After completing the one-time setup in [docs/SETUP.md](docs/SETUP.md):
+
+```powershell
+.\start.ps1
+```
+
+Open `http://127.0.0.1:5174` for the app (or `/status` for service health checks). Run `.\stop.ps1` in another terminal to shut down the servers and database.
+
+## Stack
+
+- **Frontend:** React 19, TypeScript, Vite, Leaflet, Recharts, i18next
+- **Backend:** FastAPI, Python 3.12, SQLAlchemy, Alembic, Rasterio, GeoPandas, Shapely, pystac-client
+- **Database:** PostgreSQL with PostGIS (via Docker Compose)
+- **External APIs (optional for live mode):** Earth Search STAC, Microsoft Planetary Computer, Open-Meteo
+
+## Project layout
+
+```text
+backend/    FastAPI API, geospatial/satellite pipeline, Alembic migrations (0001-0011), pytest suite
+frontend/   React + TypeScript UI, Leaflet map & boundary editor, Playwright checks
+scripts/    Offline demo runner, benchmark script, live satellite check
+samples/    Redacted synthetic demo fixture
+docs/       Setup, API, database, architecture, testing, and validation notes
+```
+
+## Current status
+
+This project is an early-stage prototype running locally without a GPU or paid APIs.
+
+- **Working live:** Sentinel-2 optical search/processing, Sentinel-1 radar search/processing, scene selection and discovery history, zone extraction, Open-Meteo weather caching, EN/MR/HI UI, and the offline demo.
+- **Needs credentials:** Resourcesat-2A LISS-IV (Bhoonidhi) and EnMAP (DLR EOC) download paths are implemented and tested against mocks, but stay disabled unless you supply official credentials in `.env`.
+- **Not yet done:** External farmer field trials and independent accuracy validation.
+
+## Documentation
+
+- [Setup guide](docs/SETUP.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [API reference](docs/API.md)
+- [Database schema](docs/DATABASE.md)
+- [Testing](docs/TESTING.md)
+- [Validation report](docs/VALIDATION_REPORT.md)
+- [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)

@@ -8,6 +8,10 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+pytest-cache-files-*/
+.dev-running
+.dev-stop
+test-results/
 *.egg-info/
 backend/build/
 *.log

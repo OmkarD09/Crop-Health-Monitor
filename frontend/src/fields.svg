@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 154" fill="none">
+  <defs>
+    <linearGradient id="fade">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".36" stop-color="white"/>
+    </linearGradient>
+    <mask id="edge"><path fill="url(#fade)" d="M0 0h480v154H0z"/></mask>
+    <g id="tree">
+      <path d="M0 0v-13" stroke="#254e37" stroke-width="2"/>
+      <path d="M0-6C-12-6-5-41 0-45 5-41 12-6 0-6" fill="#35734d"/>
+      <path d="M0-6C-12-6-5-41 0-45Z" fill="#539057"/>
+    </g>
+    <g id="grove">
+      <circle cx="0" cy="0" r="7"/><circle cx="10" cy="-5" r="11"/><circle cx="23" cy="-3" r="7"/>
+    </g>
+  </defs>
+  <g mask="url(#edge)">
+    <circle cx="326" cy="57" r="35" fill="#f6d780"/>
+    <path d="M182 45h62q-2-8-14-6c-6-18-28-13-29 0q-15-2-19 6m192-12h72q-5-7-18-7c-6-12-22-16-32 0q-15-1-22 7" fill="#fff" opacity=".82"/>
+    <path d="M246 26q6-2 10 3 4-6 10-6m-5 16q4-2 7 1 2-4 8-4" stroke="#4e7963" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M0 98Q86 56 151 71T284 61Q322 46 386 68T480 49V154H0" fill="#b5d7b1"/>
+    <path d="M0 113Q109 92 181 96T341 80Q399 57 480 69V154H0" fill="#85b589"/>
+    <path d="M0 124Q225 74 480 87V154H0" fill="#c7d97a"/>
+    <use href="#grove" x="395" y="84" fill="#568e53"/>
+    <use href="#grove" x="286" y="88" fill="#6f9a4d"/>
+    <use href="#tree" x="419" y="91"/><use href="#tree" x="435" y="88" transform="translate(0 18) scale(1 .8)"/>
+    <use href="#tree" x="319" y="91"/>
+    <path d="M330 89V69l15-14 16 14v20" fill="#fff9e2"/>
+    <path d="M361 69h32v20h-32z" fill="#f5dbac"/>
+    <path d="M345 54h35l16 16h-35z" fill="#bf6345"/>
+    <path d="m327 71 18-17 18 17" stroke="#874831" stroke-width="3"/>
+    <path d="M339 89V74h12v15m-8-24h5v5h-5m24 5h5v6h-5m13-6h5v6h-5" fill="#285443"/>
+    <use href="#grove" x="380" y="93" fill="#3a794a"/>
+    <path d="M0 88Q143 48 480 127V154H0" fill="#92bd5a"/>
+    <path d="M0 95C129 66 295 109 421 154H0" fill="#579954"/>
+    <path d="M0 107Q170 71 366 154H0" fill="#84b84d"/>
+    <path d="M480 85Q281 87 123 154H480" fill="#f2d773"/>
+    <path d="M480 92Q325 93 168 154H480" fill="#397f4c"/>
+    <path d="M480 97Q346 100 200 154H480" fill="#95bf55"/>
+    <path d="M480 103Q363 111 248 154H480" fill="#29744d"/>
+    <path d="M480 110Q382 119 291 154H480" fill="#79ad4c"/>
+    <path d="M480 120Q416 126 342 154H480" fill="#17614a"/>
+    <path d="M480 131Q432 138 397 154H480" fill="#4f9256"/>
+    <path d="M0 98Q121 94 274 154H0" fill="#367c4c"/>
+    <use href="#tree" x="168" y="117"/><use href="#tree" x="188" y="120" transform="translate(0 24) scale(1 .8)"/>
+    <path d="M0 97Q142 105 238 154H0" fill="#6aa14b"/>
+    <path d="M0 101Q133 117 192 154H0" fill="#236747"/>
+    <path d="M0 112Q83 129 149 154H0" fill="#52904c"/>
+  </g>
+</svg>
