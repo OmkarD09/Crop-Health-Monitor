@@ -87,6 +87,7 @@ export default function WeatherChart({
               fillOpacity={0.75}
               radius={[4, 4, 0, 0]}
               maxBarSize={24}
+              isAnimationActive={false}
             />
             <Line
               yAxisId="temp"
@@ -96,6 +97,7 @@ export default function WeatherChart({
               strokeWidth={2.2}
               dot={{ r: 3, fill: 'var(--danger)' }}
               activeDot={{ r: 5 }}
+              isAnimationActive={false}
             />
             <Line
               yAxisId="temp"
@@ -105,6 +107,7 @@ export default function WeatherChart({
               strokeWidth={2}
               strokeDasharray="4 3"
               dot={{ r: 2.5, fill: 'var(--brand)' }}
+              isAnimationActive={false}
             />
           </ComposedChart>
         </ResponsiveContainer>

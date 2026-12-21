@@ -7,6 +7,14 @@ html.large-text {
 }
 
 .atlas-legacy {
+  --border: var(--line);
+  --border-strong: var(--line-strong);
+  --brand: var(--moss);
+  --danger: var(--vermilion);
+  --info: var(--river);
+  --sky: var(--river);
+  --bg-surface-elevated: var(--paper-elevated);
+  --ink-primary: var(--ink);
   color: var(--ink);
   font-family: var(--font-sans);
 }
@@ -177,6 +185,14 @@ html.large-text {
   font-size: 13px;
   font-weight: 600;
   color: var(--ink);
+}
+
+.atlas-legacy label:has(> input[type='checkbox']) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
 }
 
 .atlas-legacy input:not([type='checkbox']):not([type='range']):not([type='file']),
@@ -1074,6 +1090,270 @@ html.large-text {
   .gmap-canvas-wrap .map-canvas,
   .atlas-legacy .map-canvas {
     height: 360px;
+  }
+}
+
+/* Live BoundaryEditor, WeatherMonitoring & Chart styling fixes */
+.atlas-legacy .area-review {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.atlas-legacy .area-review h3 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  margin: 0;
+}
+
+.atlas-legacy .area-review p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.atlas-legacy .area-result {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--moss-soft);
+  border: 1px solid var(--moss);
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-legacy .area-result strong {
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: var(--moss);
+}
+
+.atlas-legacy .area-result span {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.atlas-legacy .area-result small {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.atlas-legacy .coordinate-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  margin-top: 10px;
+}
+
+.atlas-legacy .coordinate-add label {
+  flex: 1 1 130px;
+}
+
+.atlas-legacy .corner-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 6px;
+}
+
+.atlas-legacy .corner-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.atlas-legacy .corner-list b {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--moss);
+  color: var(--white);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  margin-right: 8px;
+}
+
+.atlas-legacy .wm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.atlas-legacy .ai-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  padding: 20px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.atlas-legacy .ai-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.atlas-legacy .ai-card-head h3 {
+  font-family: var(--font-display);
+  font-size: 19px;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.atlas-legacy .chart-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper-elevated);
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.atlas-legacy .chart-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.atlas-legacy .chart-card-head small {
+  color: var(--ink-soft);
+}
+
+.atlas-legacy .chart-wrap {
+  width: 100%;
+  height: 220px;
+}
+
+.atlas-legacy .chart-wrap-compact {
+  height: 170px;
+}
+
+.atlas-legacy .wm-weather-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.atlas-legacy .wm-day-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  display: grid;
+  gap: 6px;
+}
+
+.atlas-legacy .wm-day-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 13px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-legacy .wm-day-list li:last-child {
+  border-bottom: 0;
+}
+
+.atlas-legacy .wm-attrib {
+  font-size: 12px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.atlas-legacy .wm-monitor-box {
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--paper-elevated);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+}
+
+.atlas-legacy .visit-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.atlas-legacy .wm-alerts-box {
+  display: grid;
+  gap: 12px;
+}
+
+.atlas-legacy .wm-alert-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper-elevated);
+}
+
+.atlas-legacy .wm-alert-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.atlas-legacy .sat-empty {
+  color: var(--ink-muted);
+  font-size: 14px;
+  margin: 0;
+}
+
+.atlas-legacy .coordinates summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.atlas-legacy .coordinates summary span {
+  font-weight: 400;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+@media (max-width: 1024px) {
+  .atlas-legacy .wm-grid,
+  .atlas-legacy .wm-weather-cols {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

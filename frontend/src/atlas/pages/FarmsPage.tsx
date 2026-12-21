@@ -308,7 +308,8 @@ export default function FarmsPage() {
               <>
                 <div className="farms-grid">
                   {filteredLive.map(farm => {
-                    const latestCrop = farm.seasons?.[0]?.crop || 'No season yet'
+                    const hasSeasons = Array.isArray(farm.seasons)
+                    const latestCrop = hasSeasons ? (farm.seasons?.[0]?.crop || 'No season yet') : 'Saved plot'
                     return (
                       <Link key={farm.id} className="farm-dossier-card" to={`/farms/${farm.id}`}>
                         <div className="farm-dossier-map">
@@ -371,8 +372,8 @@ export default function FarmsPage() {
                               <dd>{hectares(farm.area_m2)} ha</dd>
                             </div>
                             <div>
-                              <dt>Seasons</dt>
-                              <dd>{farm.seasons?.length || 0}</dd>
+                              <dt>{hasSeasons ? 'Seasons' : 'Boundary'}</dt>
+                              <dd>{hasSeasons ? farm.seasons?.length : `v${farm.boundary_version}`}</dd>
                             </div>
                           </dl>
                         </div>
