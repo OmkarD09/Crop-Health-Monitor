@@ -1,0 +1,310 @@
+/* /status telemetry diagnostic page — Obsidian EO Studio */
+
+.status-page {
+  min-height: 100vh;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+}
+
+.status-page .wrap {
+  width: min(940px, 92%);
+  margin: auto;
+}
+
+.status-page header {
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+
+.status-page header .wrap,
+.status-page .toolbar,
+.status-page .subhead,
+.status-page footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.status-page header .wrap {
+  height: 68px;
+}
+
+.status-page .brand,
+.status-page .local,
+.status-page button,
+.status-page .message,
+.status-page .badge,
+.status-page footer span,
+.status-page footer a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.status-page .brand {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+  text-decoration: none;
+}
+
+.status-page .brand span {
+  display: grid;
+  place-items: center;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-soft-border);
+  color: var(--brand);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.status-page .local,
+.status-page footer,
+.status-page .subhead span,
+.status-page small {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.status-page .toolbar {
+  margin: 38px 0 22px;
+}
+
+.status-page h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(26px, 3vw, 34px);
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+
+.status-page button {
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 600;
+  background: var(--brand);
+  color: var(--brand-ink);
+  padding: 0 18px;
+  min-height: var(--touch-min);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  transition: background-color var(--duration-fast) ease, transform var(--duration-press) var(--ease-out);
+}
+
+.status-page button:hover:not(:disabled) {
+  background: var(--brand-hover);
+}
+
+.status-page button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.status-page .hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-height: 148px;
+  padding: 28px;
+  background:
+    radial-gradient(circle at 85% 40%, rgba(52, 211, 153, 0.14) 0%, transparent 55%),
+    var(--bg-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--ok-border);
+  color: var(--ink-primary);
+}
+
+.status-page .hero.warning {
+  background:
+    radial-gradient(circle at 85% 40%, rgba(251, 191, 36, 0.14) 0%, transparent 55%),
+    var(--bg-surface);
+  border-color: var(--warn-border);
+  color: var(--warn-ink);
+}
+
+.status-page .message {
+  gap: 18px;
+}
+
+.status-page .status-icon {
+  display: grid;
+  place-items: center;
+  background: var(--ok-bg);
+  border: 1px solid var(--ok-border);
+  color: var(--ok);
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  flex: none;
+}
+
+.status-page .hero.warning .status-icon {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn);
+}
+
+.status-page .hero h2 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  margin: 0;
+}
+
+.status-page .hero p {
+  font-size: 14px;
+  color: var(--ink-secondary);
+  margin: 4px 0 0;
+}
+
+.status-page .subhead {
+  margin: 28px 0 12px;
+}
+
+.status-page .subhead h2 {
+  font-family: var(--font-display);
+  font-weight: 650;
+  font-size: 18px;
+  margin: 0;
+}
+
+.status-page .services {
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.status-page details + details {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.status-page summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 22px;
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--duration-fast) ease;
+}
+
+.status-page summary:hover {
+  background: var(--bg-surface-elevated);
+}
+
+.status-page summary::-webkit-details-marker {
+  display: none;
+}
+
+.status-page .service-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: var(--sky-soft);
+  border: 1px solid var(--sky-border);
+  border-radius: 11px;
+  color: var(--sky);
+  flex: none;
+}
+
+.status-page .service-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.status-page small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 2px;
+}
+
+.status-page .badge {
+  flex: none;
+  margin-left: auto;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-page .online {
+  color: var(--ok);
+  background: var(--ok-bg);
+  border: 1px solid var(--ok-border);
+}
+
+.status-page .offline {
+  color: var(--danger-ink);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+}
+
+.status-page .unknown,
+.status-page .checking {
+  color: var(--neutral-ink);
+  background: var(--neutral-bg);
+  border: 1px solid var(--border);
+}
+
+.status-page .chevron {
+  color: var(--ink-muted);
+  margin-left: 6px;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.status-page details[open] .chevron {
+  transform: rotate(180deg);
+}
+
+.status-page details p {
+  color: var(--ink-secondary);
+  font-size: 14px;
+  margin: 0;
+  padding: 0 36px 18px 80px;
+}
+
+.status-page footer {
+  padding: 20px 2px 38px;
+}
+
+.status-page footer a {
+  font-weight: 600;
+  color: var(--brand);
+  text-decoration: none;
+  gap: 4px;
+}
+
+.status-page footer a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 660px) {
+  .status-page .local {
+    display: none;
+  }
+  .status-page summary {
+    gap: 10px;
+    padding: 14px;
+  }
+  .status-page details p {
+    padding: 0 16px 16px;
+  }
+  .status-page footer {
+    flex-wrap: wrap;
+  }
+}

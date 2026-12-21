@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Bell, FlaskConical, Globe, LogOut, ShieldAlert, Type, Volume2 } from 'lucide-react'
+import { ArrowUpRight, Bell, FlaskConical, Globe, LogOut, ShieldAlert, Sun, Type, Volume2 } from 'lucide-react'
 import { api, apiUpload, type HyperspectralLabResult, type Lang, type User, type ValidationReport } from './api'
 import { LANG_LABELS, UI_COPY } from './i18n'
+import SpectralProfileChart from './components/charts/SpectralProfileChart'
 
 export default function ProfileView({
   user,
@@ -10,6 +11,8 @@ export default function ProfileView({
   savingPrefs,
   prefsMessage,
   busy,
+  sunlightMode = false,
+  onToggleSunlightMode,
   onUpdatePreferences,
   onLogout,
 }: {
@@ -19,6 +22,8 @@ export default function ProfileView({
   savingPrefs: boolean
   prefsMessage: string
   busy: boolean
+  sunlightMode?: boolean
+  onToggleSunlightMode?: (enabled: boolean) => void
   onUpdatePreferences: (patch: {
     preferred_language?: Lang
     large_text?: boolean
@@ -141,6 +146,22 @@ export default function ProfileView({
                 onChange={e => void onUpdatePreferences({ alerts_enabled: e.target.checked })}
               />
             </label>
+
+            {onToggleSunlightMode && (
+              <label className="profile-toggle-row">
+                <div>
+                  <strong>
+                    <Sun size={16} aria-hidden="true" /> Daylight field mode
+                  </strong>
+                  <small>Switches from Obsidian dark studio to crisp high-contrast daylight theme for bright outdoor phone reading. Saved on this device.</small>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={sunlightMode}
+                  onChange={e => onToggleSunlightMode(e.target.checked)}
+                />
+              </label>
+            )}
           </div>
 
           {(savingPrefs || prefsMessage) && (
@@ -300,6 +321,9 @@ export default function ProfileView({
               alt={`Uploaded NDVI preview for ${labResult.filename}`}
               style={{ maxWidth: 220, borderRadius: 8, imageRendering: 'pixelated', marginTop: 6 }}
             />
+            {labResult.spectral_profile?.length > 0 && (
+              <SpectralProfileChart profile={labResult.spectral_profile} />
+            )}
             <p className="hint">{labResult.disclaimer}</p>
           </div>
         )}

@@ -10,18 +10,16 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "axios": "^1.8.0",
-    "i18next": "^27.2.13",
+    "framer-motion": "^15.0.3",
+    "gsap": "^3.15.1",
     "leaflet": "^1.9.4",
     "leaflet-draw": "^1.0.4",
     "lucide-react": "^0.563.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-i18next": "^18.0.3",
     "react-leaflet": "^5.0.0",
     "react-router-dom": "^7.1.1",
-    "recharts": "^3.0.0",
-    "zustand": "^5.0.0"
+    "recharts": "^3.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.2.0",

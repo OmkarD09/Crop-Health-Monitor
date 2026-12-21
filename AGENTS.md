@@ -4,6 +4,13 @@ This repository includes workspace skills installed in `.agents/skills/` from:
 - **ECC (`affaan-m/everything-claude-code`)**
 - **Impeccable (`pbakaus/impeccable`)**
 - **Taste Skill (`Leonxlnx/taste-skill`)**
+- **Vercel Web Design Guidelines (`vercel-labs/agent-skills`)**
+- **Anthropic Frontend Design (`anthropics/skills`)**
+- **Emil Kowalski Animation Craft (`emilkowalski/skills`)**
+- **UI/UX Pro Max (`nextlevelbuilder/ui-ux-pro-max-skill`)**
+- **Better Typography (`jakubkrehel/skills`)**
+- **Hallmark (`nutlope/hallmark`)**
+- **GSAP ScrollTrigger (`greensock/gsap-skills`)**
 
 Automatically read and apply the relevant `SKILL.md` file(s) below **without waiting to be asked** whenever a task touches their domain.
 
@@ -11,6 +18,13 @@ Automatically read and apply the relevant `SKILL.md` file(s) below **without wai
 
 ### Frontend Design, Critique, Polish & UI Copy
 - **`impeccable`** (`.agents/skills/impeccable/SKILL.md`): Use for designing, redesigning, shaping, critiquing, auditing, polishing, simplifying, hardening, animating, or documenting any frontend UI (`frontend/`).
+- **`frontend-design`** (`.agents/skills/frontend-design/SKILL.md`): Use for distinctive, non-templated visual direction, palette, typography, and layout architecture.
+- **`ui-ux-pro-max`** (`.agents/skills/ui-ux-pro-max/SKILL.md`): Query for palettes, font pairings, UX patterns, icons, charts, and stack rules.
+- **`web-design-guidelines`** (`.agents/skills/web-design-guidelines/SKILL.md`): Audit every UI edit against Vercel's Web Interface Guidelines (a11y, focus, forms, animation, typography, touch, safe areas, i18n).
+- **`better-typography`** (`.agents/skills/better-typography/SKILL.md`): Enforce type scale, unitless line-height, `em` tracking, `tabular-nums`, wrapping, `16px` mobile inputs, and loaded weights.
+- **`animate`** & **`animation-performance`** (`.agents/skills/animate/SKILL.md`, `.agents/skills/animation-performance/SKILL.md`): Design purposeful, compositor-only animations (`transform`/`opacity`, strong `ease-out` curves, spring gestures, reduced-motion fallbacks, zero `transition: all`).
+- **`gsap-core`** & **`gsap-scrolltrigger`** (`.agents/skills/gsap-core/SKILL.md`, `.agents/skills/gsap-scrolltrigger/SKILL.md`): Scroll-linked parallax, pinned timelines, and ScrollTrigger reveals with proper React cleanup.
+- **`hallmark`** (`.agents/skills/hallmark/SKILL.md`): Anti-slop design rules and `scripts/sloplint.mjs` check for new websites and explicit redesigns.
 - **`design-taste-frontend`** (`.agents/skills/design-taste-frontend/SKILL.md`): Use alongside `impeccable` for new frontend views, layout/visual direction, dashboards, redesigns, and replacing generic AI-looking UI. Run a responsive local browser check when verifying visual changes.
 - **`taste-copywriting`** (`.agents/skills/taste-copywriting/SKILL.md`): Use whenever writing or editing UI copy (buttons, labels, headings, empty states, errors, onboarding, dashboard text) across English, Marathi (`mr`), and Hindi (`hi`).
 

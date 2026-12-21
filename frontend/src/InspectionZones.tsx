@@ -17,14 +17,15 @@ import {
 import { ZONE_CLASS_NAMES, ZONE_SYMBOLS } from './i18n'
 import { mountBasemap, type BasemapId } from './basemaps'
 import BasemapSwitch from './BasemapSwitch'
+import ZoneBreakdownChart from './components/charts/ZoneBreakdownChart'
 
 const ZONE_COLORS: Record<ZoneClass, string> = {
-  check_first: '#de4f2b',
-  moderate_decline: '#e6862e',
-  watch: '#e4b340',
-  stable: '#16835b',
-  insufficient_data: '#96a39b',
-  possible_water: '#2e78b8',
+  check_first: '#fb7185',
+  moderate_decline: '#f59e0b',
+  watch: '#eab308',
+  stable: '#34d399',
+  insufficient_data: '#64748b',
+  possible_water: '#38bdf8',
 }
 
 const CONDITION_LABELS: Record<string, string> = {
@@ -602,6 +603,12 @@ export default function InspectionZones({
                     ? ` · Sources: ${summary.independent_sources.join(', ')}`
                     : ''}
                 </span>
+              </div>
+            )}
+
+            {summary?.zone_totals_m2 && (
+              <div style={{ marginTop: 12 }}>
+                <ZoneBreakdownChart totalsM2={summary.zone_totals_m2} lang={lang} />
               </div>
             )}
 

@@ -1,0 +1,258 @@
+/* Compositor-only motion & Emil Kowalski curve discipline.
+ * Zero `transition: all`, zero `scale(0)`, reduced-motion respected everywhere.
+ */
+
+.scroll-progress-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: var(--z-progress);
+  background: transparent;
+  pointer-events: none;
+}
+
+.scroll-progress-bar {
+  height: 100%;
+  width: 100%;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--sky) 0%, var(--brand) 60%, #a3e635 100%);
+}
+
+/* Slow orbital scan beam on the Sign-in canvas (stops on reduced motion) */
+@keyframes orbital-sweep {
+  0% {
+    transform: translateY(-105%);
+  }
+  100% {
+    transform: translateY(210%);
+  }
+}
+
+.orbital-sweep-beam {
+  animation: orbital-sweep 7.5s linear infinite;
+}
+
+/* Subtle pulsing live telemetry dot */
+@keyframes live-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  display: inline-block;
+  position: relative;
+  flex: none;
+}
+
+.pulse-dot.is-live::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: live-pulse 2s ease-in-out infinite;
+}
+
+/* Spinner */
+@keyframes sat-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sat-spin {
+  animation: sat-spin 0.95s linear infinite;
+  flex: none;
+}
+
+/* Listening pulse */
+@keyframes mic-pulse {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.is-listening {
+  animation: mic-pulse 1.3s var(--ease-in-out) infinite;
+  border-color: var(--danger) !important;
+  color: var(--danger-ink) !important;
+  background: var(--danger-bg) !important;
+}
+
+/* Skeleton shimmer */
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-block {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface) 25%,
+    var(--bg-surface-elevated) 50%,
+    var(--bg-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.35s ease-in-out infinite;
+}
+
+/* Toast notifications */
+.toast-stack {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: var(--z-toast);
+  display: grid;
+  gap: 10px;
+  max-width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .toast-stack {
+    right: 12px;
+    left: 12px;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+  }
+}
+
+.toast-item {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: var(--shadow-lg);
+}
+
+.toast-item.tone-success {
+  border-color: var(--ok-border);
+  background: var(--bg-surface-elevated);
+}
+
+.toast-item.tone-success .toast-icon {
+  color: var(--ok);
+}
+
+.toast-item.tone-error {
+  border-color: var(--danger-border);
+  background: var(--bg-surface-elevated);
+}
+
+.toast-item.tone-error .toast-icon {
+  color: var(--danger);
+}
+
+.toast-item.tone-info .toast-icon {
+  color: var(--sky);
+}
+
+.toast-item button {
+  background: transparent;
+  color: var(--ink-muted);
+  min-height: 36px;
+  min-width: 36px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition: color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+}
+
+.toast-item button:hover {
+  color: var(--ink-primary);
+  background: var(--neutral-bg);
+}
+
+/* Pointer-gated hover lift (touch devices never stick in hover state) */
+.interactive-lift {
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) ease,
+    background-color var(--duration-fast) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .interactive-lift:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.interactive-lift:active {
+  transform: scale(0.985);
+}
+
+/* Scroll reveal CSS fallback */
+.scroll-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity var(--duration-slow) var(--ease-out),
+    transform var(--duration-slow) var(--ease-out);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .scroll-reveal,
+  .scroll-reveal.is-visible {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .orbital-sweep-beam,
+  .pulse-dot.is-live::after,
+  .sat-spin,
+  .is-listening,
+  .skeleton-block {
+    animation: none !important;
+  }
+
+  .orbital-sweep-beam {
+    display: none;
+  }
+}

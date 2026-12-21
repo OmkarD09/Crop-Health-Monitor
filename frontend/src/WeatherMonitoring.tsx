@@ -11,6 +11,8 @@ import {
   type WeatherSnapshot,
 } from './api'
 import { UI_COPY } from './i18n'
+import WeatherChart from './components/charts/WeatherChart'
+import { useToast } from './components/ui/ToastProvider'
 
 export default function WeatherMonitoring({
   farm,
@@ -32,6 +34,7 @@ export default function WeatherMonitoring({
   }) => void
 }) {
   const aCopy = UI_COPY[lang].alertsTab
+  const { notify } = useToast()
   const [weather, setWeather] = useState<WeatherSnapshot | null>(null)
   const [monitoring, setMonitoring] = useState<MonitoringStatus | null>(null)
   const [timeline, setTimeline] = useState<FarmTimeline | null>(null)
@@ -71,6 +74,7 @@ export default function WeatherMonitoring({
       setWeather(res.weather)
       setTimeline(nextTimeline)
       onSync?.({ weather: res.weather, monitoring: res.monitoring, timeline: nextTimeline })
+      notify('Monitoring check complete.', 'success')
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -86,6 +90,7 @@ export default function WeatherMonitoring({
       if (weather && monitoring) {
         onSync?.({ weather, monitoring, timeline: nextTimeline })
       }
+      notify('Alert acknowledged.', 'info')
     } catch (e) {
       setError((e as Error).message)
     }
@@ -139,6 +144,7 @@ export default function WeatherMonitoring({
 
           {weather && !!weather.daily.length && (
             <>
+              <WeatherChart days={weather.daily} />
               <div className="wm-weather-cols">
                 <div>
                   <span className="eyebrow">{aCopy.recentObserved}</span>

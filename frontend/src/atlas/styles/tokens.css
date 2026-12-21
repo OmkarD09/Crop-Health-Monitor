@@ -1,0 +1,74 @@
+/* Hallmark · theme: Field Atlas (custom editorial) · genre: editorial · material: generated-photo · hero: full-bleed-photo · nav: edge-aligned · footer: mast
+ * Critique: Replaces generic dark-slate/emerald SaaS chrome with warm archival paper, deep forest ink, vermilion survey stake, and real editorial photography.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Archival paper & deep forest ink */
+  --paper: #f5f2eb;
+  --paper-alt: #ece7dc;
+  --paper-elevated: #fbf9f4;
+  --ink: #171d18;
+  --ink-muted: #4b544c;
+  --ink-soft: #636c63;
+
+  /* Dramatic dark editorial ground (for honest ground-truth band & footer) */
+  --soil: #141915;
+  --soil-elevated: #1e251f;
+  --soil-ink: #f2efe7;
+  --soil-muted: #b5bcb3;
+  --soil-line: #2d372e;
+
+  /* Survey accents (never SaaS emerald/purple/indigo) */
+  --moss: #285636;
+  --moss-hover: #1e4229;
+  --moss-soft: #e3ebe2;
+  --vermilion: #b93d22;
+  --vermilion-hover: #993019;
+  --vermilion-soft: #f5e2dc;
+  --ochre: #9c6e18;
+  --ochre-soft: #f4ead4;
+  --river: #265976;
+  --river-soft: #dce8ef;
+
+  /* Hairlines */
+  --line: #d4cec0;
+  --line-strong: #b8b09e;
+
+  /* Type voices */
+  --font-display: 'Bricolage Grotesque', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-serif: 'Newsreader', 'Noto Sans Devanagari', Georgia, serif;
+  --font-sans: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+
+  /* Scale */
+  --max-width: 1320px;
+  --gutter: clamp(20px, 4vw, 48px);
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 160ms;
+  --dur-med: 280ms;
+
+  /* Overlays */
+  --scrim-top: rgba(16, 21, 17, 0.56);
+  --scrim-mid: rgba(16, 21, 17, 0.24);
+  --scrim-bottom: rgba(16, 21, 17, 0.78);
+  --scrim-line: rgba(245, 242, 235, 0.24);
+  --stress-hot: rgba(185, 61, 34, 0.58);
+  --stress-warm: rgba(156, 110, 24, 0.28);
+  --stress-watch: rgba(156, 110, 24, 0.48);
+  --radar-dry: rgba(25, 40, 52, 0.5);
+  --radar-wet: rgba(38, 89, 118, 0.6);
+  --radar-wash-a: rgba(38, 89, 118, 0.28);
+  --radar-wash-b: rgba(20, 25, 21, 0.25);
+  --ochre-ink: #6b4708;
+  --white: #fbfaf6;
+  --black-soft: rgba(20, 25, 21, 0.14);
+}

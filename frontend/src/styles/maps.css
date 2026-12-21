@@ -1,0 +1,318 @@
+/* Unified Leaflet map shell styled for the dark Earth Observation studio */
+
+.farm-app .map-canvas {
+  height: 360px;
+  border-radius: var(--radius-md);
+  background: #0d1319;
+  position: relative;
+  isolation: isolate;
+  z-index: 0;
+}
+
+.farm-app .map-note {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-ink);
+  padding: 9px 12px;
+  font-size: 12px;
+  margin-top: 8px;
+  border-radius: var(--radius-xs);
+}
+
+.farm-app .leaflet-control-zoom a {
+  background: var(--bg-surface-elevated);
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+
+.farm-app .leaflet-control-zoom a:hover {
+  background: var(--bg-surface-tinted);
+  color: var(--brand);
+}
+
+.farm-app .leaflet-control-attribution {
+  font-size: 10px;
+  background: rgba(11, 15, 20, 0.78);
+  color: #cbd5e1;
+}
+
+.farm-app .leaflet-control-attribution a {
+  color: #7dd3fc;
+}
+
+.corner-marker span {
+  display: grid;
+  place-items: center;
+  border: 2px solid #0b0f14;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  color: #042116;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.corner-marker.editable span {
+  background: #fbbf24;
+  color: #1f1300;
+  box-shadow: 0 0 0 3px #0b0f14, 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+.gmap-shell {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+
+.gmap-canvas-wrap {
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.gmap-canvas-wrap .map-canvas {
+  height: 420px;
+  border-radius: 0;
+}
+
+.gmap-drawing .leaflet-container {
+  cursor: crosshair;
+}
+
+.gmap-top-bar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 650;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.gmap-top-bar > * {
+  pointer-events: auto;
+}
+
+.gmap-search-box {
+  flex: 1;
+  max-width: 390px;
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 4px 6px;
+  box-shadow: var(--shadow-md);
+}
+
+.location-search {
+  margin-bottom: 0;
+}
+
+.location-search-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.location-search-row input {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  border: 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  background: transparent;
+}
+
+.location-results {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 4px;
+  display: grid;
+  gap: 6px;
+}
+
+.location-results button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+  min-height: var(--touch-min);
+}
+
+.gmap-search-box button[type='button'] {
+  min-height: var(--touch-min);
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+.farm-app .gmap-clear-btn {
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  padding: 6px;
+  color: var(--ink-muted);
+}
+
+.gmap-search-dropdown {
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+  padding: 6px 4px 4px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.gmap-geocoder-attrib {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+.gmap-view-pill {
+  background: var(--bg-glass);
+  backdrop-filter: blur(10px);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  padding: 7px 13px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.gmap-basemap-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  padding: 4px;
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  gap: 3px;
+  flex: none;
+}
+
+.farm-app .gmap-basemap-switch button {
+  min-height: var(--touch-min);
+  padding: 8px 13px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--radius-xs);
+}
+
+.farm-app .gmap-basemap-switch button[aria-pressed='true'] {
+  background: var(--brand);
+  color: var(--brand-ink);
+}
+
+.gmap-bottom-controls {
+  position: absolute;
+  bottom: 14px;
+  left: 12px;
+  z-index: 640;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 76px);
+}
+
+.farm-app .gmap-float-btn {
+  min-height: var(--touch-min);
+  padding: 8px 13px;
+  background: var(--bg-glass);
+  backdrop-filter: blur(10px);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.farm-app .gmap-float-btn:hover {
+  background: var(--bg-surface-elevated);
+  border-color: var(--brand-soft-border);
+  color: var(--brand);
+}
+
+.gmap-mode-banner {
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--bg-surface-muted);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border);
+}
+
+.gmap-mode-banner.mode-drawing {
+  background: var(--ok-bg);
+  color: var(--ok);
+  border-color: var(--ok-border);
+}
+
+.gmap-mode-banner.mode-editing_corners {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-color: var(--warn-border);
+}
+
+.footprint-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--water-bg);
+  border: 1px solid var(--water-border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--water);
+}
+
+.footprint-swatch {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 3px dashed var(--water);
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+@media (max-width: 720px) {
+  .gmap-top-bar {
+    position: static;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .gmap-search-box {
+    max-width: none;
+  }
+  .gmap-basemap-switch {
+    align-self: flex-start;
+  }
+  .gmap-canvas-wrap .map-canvas {
+    height: 340px;
+  }
+  .gmap-bottom-controls {
+    position: static;
+    max-width: 100%;
+    padding-top: 4px;
+  }
+  .farm-app .gmap-float-btn {
+    flex: 1;
+  }
+}

@@ -1,375 +1,77 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
-  ArrowLeft,
+  Activity,
   ArrowUpRight,
   Bell,
   Bot,
   Home,
-  Leaf,
   LogOut,
   Map as MapIcon,
   MapPin,
+  Moon,
   Plus,
   Sprout,
+  Sun,
   User as UserIcon,
 } from 'lucide-react'
 import {
   api,
   ApiError,
   session,
-  acres,
-  hectares,
   type Analysis,
   type Farm,
   type FarmTimeline,
   type Lang,
   type MonitoringStatus,
   type Point,
-  type Season,
   type User,
-  type Version,
   type WeatherSnapshot,
   type ZonesPayload,
 } from './api'
 import { TAB_ORDER, UI_COPY, type AppTab } from './i18n'
-import FarmMap, { type SceneFootprintOverlay } from './FarmMap'
 import HomeView from './HomeView'
+import AccountForm from './features/auth/AccountForm'
+import ErrorBoundary from './components/ui/ErrorBoundary'
+import ScrollProgressBar from './components/ui/ScrollProgressBar'
+import { WorkspaceSkeleton } from './components/ui/Skeleton'
+import { useToast } from './components/ui/ToastProvider'
+import { useSunlightMode } from './hooks/useSunlightMode'
 
-const SatelliteAnalysis = lazy(() => import('./SatelliteAnalysis'))
-const InspectionZones = lazy(() => import('./InspectionZones'))
+const FarmDetail = lazy(() => import('./features/farm/FarmDetail'))
 const BoundaryEditor = lazy(() => import('./BoundaryEditor'))
 const AiEvaluation = lazy(() => import('./AiEvaluation'))
 const WeatherMonitoring = lazy(() => import('./WeatherMonitoring'))
 const ProfileView = lazy(() => import('./ProfileView'))
 const ExploreArea = lazy(() => import('./ExploreArea'))
 
-function AccountForm({ onUser }: { onUser: (u: User) => void }) {
-  const [register, setRegister] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    setBusy(true)
-    setError('')
-    try {
-      const data = {
-        username: form.get('username'),
-        password: form.get('password'),
-        ...(register ? { display_name: form.get('display_name') } : {}),
-      }
-      const u = await api<User>('/auth/' + (register ? 'register' : 'login'), 'POST', data)
-      session(u)
-      onUser(u)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <main className="account-layout" id="main-content">
-      <section className="account-story">
-        <p className="eyebrow">YOUR FIELD. YOUR STARTING POINT.</p>
-        <h1>
-          Good care starts <br />
-          with knowing
-          <br />
-          <em>your ground.</em>
-        </h1>
-        <p>Keep your fields, boundaries and crop seasons together. Begin by adding your first farm.</p>
-        <div className="field-art" aria-hidden="true" />
-        <span className="story-caption">
-          <Leaf size={17} /> Built around your farm
-        </span>
-      </section>
-      <section className="account-panel">
-        <div className="account-switch" role="group" aria-label="Account action">
-          <button
-            className={!register ? 'selected' : ''}
-            onClick={() => {
-              setRegister(false)
-              setError('')
-            }}
-          >
-            Sign in
-          </button>
-          <button
-            className={register ? 'selected' : ''}
-            onClick={() => {
-              setRegister(true)
-              setError('')
-            }}
-          >
-            Create account
-          </button>
-        </div>
-        <h2>{register ? 'Let’s get you growing' : 'Welcome back'}</h2>
-        <p>
-          {register
-            ? 'Create your account to start saving your farms.'
-            : 'Sign in to see your farms and crop seasons.'}
-        </p>
-        <form onSubmit={submit}>
-          <fieldset disabled={busy}>
-            {register && (
-              <label>
-                Your name
-                <input name="display_name" autoComplete="name" required maxLength={80} />
-              </label>
-            )}
-            <label>
-              Username
-              <input
-                name="username"
-                autoComplete="username"
-                required
-                minLength={3}
-                maxLength={32}
-                pattern="[a-zA-Z0-9_]+"
-                autoCapitalize="none"
-                spellCheck={false}
-              />
-            </label>
-            {register && <small>3–32 letters, numbers or underscores.</small>}
-            <label>
-              Password
-              <input
-                name="password"
-                type="password"
-                autoComplete={register ? 'new-password' : 'current-password'}
-                required
-                minLength={12}
-                maxLength={128}
-              />
-            </label>
-            {register && <small>Use a memorable phrase of at least 12 characters.</small>}
-            <button className="wide" type="submit">
-              {busy ? 'Please wait…' : register ? 'Create my account' : 'Sign in to my farms'}
-              <ArrowUpRight size={18} />
-            </button>
-          </fieldset>
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
-        </form>
-        <p className="account-footnote">
-          This account is stored on this installation. Keep your password safe. Password recovery is not available yet.
-        </p>
-      </section>
-    </main>
-  )
-}
-
-function FarmDetail({
-  farm,
-  lang,
-  onEdit,
-  onBack,
-  onRefresh,
-  onAnalysesSync,
-  onZonesSync,
-  onVisitsChange,
-}: {
-  farm: Farm
-  lang: Lang
-  onEdit: () => void
-  onBack: () => void
-  onRefresh: (f: Farm) => void
-  onAnalysesSync: (items: Analysis[], current: Analysis | null) => void
-  onZonesSync: (z: ZonesPayload | null) => void
-  onVisitsChange: () => void
-}) {
-  const copy = UI_COPY[lang]
-  const [versions, setVersions] = useState<Version[]>([])
-  const [version, setVersion] = useState<number>(farm.boundary_version)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [addSeason, setAddSeason] = useState(false)
-  const [farmAnalyses, setFarmAnalyses] = useState<Analysis[]>([])
-  const [activeAnalysis, setActiveAnalysis] = useState<Analysis | null>(null)
-  const [previewFootprint, setPreviewFootprint] = useState<SceneFootprintOverlay | null>(null)
-
-  const handleAnalysesChange = useCallback(
-    (items: Analysis[], current: Analysis | null) => {
-      setFarmAnalyses(items)
-      setActiveAnalysis(current)
-      onAnalysesSync(items, current)
-    },
-    [onAnalysesSync]
-  )
-
-  useEffect(() => {
-    api<Version[]>('/farms/' + farm.id + '/boundaries')
-      .then(setVersions)
-      .catch(e => setError(e.message))
-  }, [farm.id, farm.boundary_version])
-
-  const selected = versions.find(v => v.version === version)
-  const boundary = selected?.boundary || farm.boundary
-
-  async function saveSeason(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    setBusy(true)
-    setError('')
-    try {
-      await api<Season>('/farms/' + farm.id + '/seasons', 'POST', {
-        crop: data.get('crop'),
-        sowing_date: data.get('sowing_date'),
-        end_date: data.get('end_date') || null,
-      })
-      onRefresh(await api<Farm>('/farms/' + farm.id))
-      setAddSeason(false)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div>
-      <button className="text-button back" onClick={onBack}>
-        <ArrowLeft size={16} /> {copy.allFarms}
-      </button>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">{copy.tabs['my-farm'].question.toUpperCase()}</p>
-          <h1>{farm.name}</h1>
-          <p>Your saved boundary, priority inspection checklist and crop seasons.</p>
-        </div>
-        <button className="secondary" onClick={onEdit}>
-          {copy.editBoundary}
-        </button>
-      </div>
-      <div className="editor-grid">
-        <section className="panel map-panel">
-          <div className="panel-title">
-            <h2>Field boundary</h2>
-            <span>Version {version}</span>
-          </div>
-          <FarmMap
-            key={farm.id + '-' + version}
-            points={boundary.coordinates[0].slice(0, -1)}
-            footprint={previewFootprint}
-            onHideFootprint={() => setPreviewFootprint(null)}
-          />
-          <div className="detail-bottom">
-            <div>
-              <p className="eyebrow">FIELD AREA</p>
-              <strong>{acres(selected?.area_m2 || farm.area_m2)} acres</strong>
-              <p>{hectares(selected?.area_m2 || farm.area_m2)} hectares</p>
-            </div>
-            <label>
-              Boundary history
-              <select value={version} onChange={e => setVersion(Number(e.target.value))}>
-                {(versions.length ? versions : [{ version: farm.boundary_version }]).map(v => (
-                  <option key={v.version} value={v.version}>
-                    Version {v.version}
-                    {v.version === farm.boundary_version ? ' · Current' : ' · Archived'}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          {version !== farm.boundary_version && (
-            <p className="hint">
-              Viewing an earlier boundary. Your current saved outline is version {farm.boundary_version}.
-            </p>
-          )}
-        </section>
-        <aside className="panel season-panel">
-          <div className="panel-title">
-            <h2>Crop seasons</h2>
-            <Sprout size={22} />
-          </div>
-          <p>Keep a record of what you grow and when you sow.</p>
-          <ol className="seasons">
-            {farm.seasons?.map(s => (
-              <li key={s.id}>
-                <span className="season-dot">
-                  <Leaf size={18} />
-                </span>
-                <div>
-                  <h3>{s.crop}</h3>
-                  <p>Sown {s.sowing_date}</p>
-                  {s.end_date && <small>Ended {s.end_date}</small>}
-                </div>
-              </li>
-            ))}
-          </ol>
-          {!addSeason ? (
-            <button className="secondary wide" onClick={() => setAddSeason(true)}>
-              <Plus size={17} />
-              Add season
-            </button>
-          ) : (
-            <form onSubmit={saveSeason}>
-              <fieldset disabled={busy}>
-                <label>
-                  Crop
-                  <input name="crop" required maxLength={80} />
-                </label>
-                <label>
-                  Sowing date
-                  <input name="sowing_date" type="date" required />
-                </label>
-                <label>
-                  End date <small>Optional</small>
-                  <input name="end_date" type="date" />
-                </label>
-                <button className="wide" type="submit">
-                  {busy ? 'Saving…' : 'Save season'}
-                </button>
-                <button type="button" className="text-button" onClick={() => setAddSeason(false)}>
-                  Cancel
-                </button>
-              </fieldset>
-            </form>
-          )}
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
-        </aside>
-      </div>
-      <Suspense fallback={<p className="loading" role="status">Loading satellite workspace…</p>}>
-        <SatelliteAnalysis
-          farm={farm}
-          versions={versions}
-          footprint={previewFootprint}
-          onFootprintChange={setPreviewFootprint}
-          onAnalysesChange={handleAnalysesChange}
-        />
-        <InspectionZones
-          farm={farm}
-          analyses={farmAnalyses}
-          activeAnalysis={activeAnalysis}
-          lang={lang}
-          onVisitsChange={onVisitsChange}
-          onZonesChange={onZonesSync}
-        />
-      </Suspense>
-    </div>
-  )
+function tabFromPath(pathname: string): AppTab {
+  if (pathname.startsWith('/farms/')) return 'my-farm'
+  if (pathname === '/alerts') return 'alerts'
+  if (pathname === '/ask-ai') return 'ask-ai'
+  if (pathname === '/profile') return 'profile'
+  return 'home'
 }
 
 export default function FarmApp() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { notify } = useToast()
+  const [sunlightMode, setSunlightMode] = useSunlightMode()
+
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [farms, setFarms] = useState<Farm[]>([])
   const [total, setTotal] = useState(0)
   const [selected, setSelected] = useState<Farm | null>(null)
-  const [activeTab, setActiveTab] = useState<AppTab>('home')
-  const [editor, setEditor] = useState(false)
+  const [activeTab, setActiveTab] = useState<AppTab>(() => tabFromPath(location.pathname))
+  const [editor, setEditor] = useState(() =>
+    location.pathname === '/farms/new' || location.pathname.endsWith('/edit')
+  )
   const [editing, setEditing] = useState<Farm | undefined>()
   const [draftPoints, setDraftPoints] = useState<Point[] | undefined>()
-  const [exploreMode, setExploreMode] = useState(false)
+  const [exploreMode, setExploreMode] = useState(() => location.pathname === '/explore')
   const [busy, setBusy] = useState(false)
   const [farmsLoaded, setFarmsLoaded] = useState(false)
 
@@ -396,9 +98,40 @@ export default function FarmApp() {
   const copy = UI_COPY[lang]
   const activeFarm = useMemo(() => selected || farms[0] || null, [selected, farms])
 
+  // Apply daylight theme class on <html> so color-scheme, scrollbars & select options sync
+  useEffect(() => {
+    document.documentElement.classList.toggle('sunlight-mode', sunlightMode)
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta) meta.setAttribute('content', sunlightMode ? '#f4f6f9' : '#0b0f14')
+  }, [sunlightMode])
+
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
+
+  useEffect(() => {
+    const path = location.pathname
+    if (path === '/explore') {
+      setExploreMode(true)
+      setEditor(false)
+      return
+    }
+    if (path === '/farms/new') {
+      setExploreMode(false)
+      setEditing(undefined)
+      setEditor(true)
+      return
+    }
+    if (path.endsWith('/edit') && path.startsWith('/farms/')) {
+      setExploreMode(false)
+      setActiveTab('my-farm')
+      setEditor(true)
+      return
+    }
+    setExploreMode(false)
+    setEditor(false)
+    setActiveTab(tabFromPath(path))
+  }, [location.pathname])
 
   async function loadUser() {
     setLoading(true)
@@ -427,12 +160,14 @@ export default function FarmApp() {
       setFarmsLoaded(false)
       setSelected(null)
       setEditor(false)
+      setExploreMode(false)
       setActiveTab('home')
+      navigate('/', { replace: true })
       setError('Your session ended. Please sign in again.')
     }
     window.addEventListener('session-expired', expired)
     return () => window.removeEventListener('session-expired', expired)
-  }, [])
+  }, [navigate])
 
   async function loadFarms(more = false) {
     setBusy(true)
@@ -460,7 +195,23 @@ export default function FarmApp() {
     }
   }, [user?.id])
 
-  // Keep Home / Alerts / Ask AI workspace context live for whichever field is selected.
+  useEffect(() => {
+    if (!user || !farmsLoaded) return
+    const match = location.pathname.match(/^\/farms\/([^/]+)/)
+    const urlFarmId = match?.[1]
+    if (urlFarmId && urlFarmId !== 'new' && selected?.id !== urlFarmId) {
+      const exists = farms.find(f => f.id === urlFarmId)
+      if (exists) {
+        api<Farm>('/farms/' + urlFarmId)
+          .then(f => {
+            setSelected(f)
+            if (location.pathname.endsWith('/edit')) setEditing(f)
+          })
+          .catch(() => {})
+      }
+    }
+  }, [user, farmsLoaded, location.pathname, farms, selected?.id])
+
   useEffect(() => {
     if (!user || !activeFarm) {
       setAnalyses([])
@@ -506,7 +257,10 @@ export default function FarmApp() {
       const f = await api<Farm>('/farms/' + id)
       setSelected(f)
       setEditor(false)
+      setExploreMode(false)
       setActiveTab('my-farm')
+      navigate(`/farms/${f.id}`)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -534,7 +288,9 @@ export default function FarmApp() {
       setFarms([])
       setFarmsLoaded(false)
       setEditor(false)
+      setExploreMode(false)
       setActiveTab('home')
+      navigate('/', { replace: true })
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -556,8 +312,9 @@ export default function FarmApp() {
       const updated = await api<User>('/auth/preferences', 'PATCH', patch)
       session(updated)
       setUser(updated)
-      const nextLang = updated.preferred_language
-      setPrefsMessage(UI_COPY[nextLang].profileTab.savedNote)
+      const msg = UI_COPY[updated.preferred_language].profileTab.savedNote
+      setPrefsMessage(msg)
+      notify(msg, 'success')
     } catch (e) {
       if (prevUser) setUser(prevUser)
       setError((e as Error).message)
@@ -572,9 +329,11 @@ export default function FarmApp() {
     setExploreMode(false)
     setDraftPoints(undefined)
     setActiveTab('my-farm')
+    navigate(`/farms/${f.id}`)
     void loadFarms()
     setRefreshKey(n => n + 1)
-    window.scrollTo(0, 0)
+    notify(`${f.name} saved.`, 'success')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const handleAnalysesSync = useCallback((items: Analysis[], current: Analysis | null) => {
@@ -604,16 +363,26 @@ export default function FarmApp() {
     setEditor(false)
     setExploreMode(false)
     setActiveTab(next)
-    if (next === 'my-farm' && !selected && farms[0]) {
-      void openFarm(farms[0].id)
+    if (next === 'home') navigate('/')
+    else if (next === 'alerts') navigate('/alerts')
+    else if (next === 'ask-ai') navigate('/ask-ai')
+    else if (next === 'profile') navigate('/profile')
+    else if (next === 'my-farm') {
+      const target = selected || farms[0]
+      if (target) {
+        navigate(`/farms/${target.id}`)
+        if (!selected) void openFarm(target.id)
+      } else {
+        navigate('/')
+      }
     }
-    window.scrollTo(0, 0)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   function handleTabKeyDown(event: React.KeyboardEvent, idx: number) {
     let nextIdx: number | null = null
-    if (event.key === 'ArrowRight') nextIdx = (idx + 1) % TAB_ORDER.length
-    else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + TAB_ORDER.length) % TAB_ORDER.length
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIdx = (idx + 1) % TAB_ORDER.length
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextIdx = (idx - 1 + TAB_ORDER.length) % TAB_ORDER.length
     else if (event.key === 'Home') nextIdx = 0
     else if (event.key === 'End') nextIdx = TAB_ORDER.length - 1
     if (nextIdx !== null) {
@@ -629,26 +398,10 @@ export default function FarmApp() {
     [timeline]
   )
 
-  const renderEmptyOnboarding = () => (
-    <section className="empty-farms">
-      <div className="empty-illustration" aria-hidden="true" />
-      <span className="empty-icon">
-        <MapPin size={27} />
-      </span>
-      <p className="eyebrow">{copy.home.eyebrow}</p>
-      <h2>{copy.home.emptyHeading}</h2>
-      <p>{copy.home.emptyBody}</p>
-      <button
-        onClick={() => {
-          setEditing(undefined)
-          setEditor(true)
-        }}
-      >
-        <Plus size={18} />
-        {copy.addFirstFarm}
-      </button>
-    </section>
-  )
+  const initials = useMemo(() => {
+    const parts = (user?.display_name || 'F').trim().split(/\s+/)
+    return parts.slice(0, 2).map(p => p[0]?.toUpperCase() || '').join('')
+  }, [user?.display_name])
 
   const tabIcon = (tab: AppTab) => {
     if (tab === 'home') return <Home size={17} aria-hidden="true" />
@@ -658,127 +411,244 @@ export default function FarmApp() {
     return <UserIcon size={17} aria-hidden="true" />
   }
 
+  const renderEmptyOnboarding = () => (
+    <section className="empty-farms">
+      <span className="empty-icon">
+        <MapPin size={27} aria-hidden="true" />
+      </span>
+      <h2>{copy.home.emptyHeading}</h2>
+      <p>{copy.home.emptyBody}</p>
+      <button
+        type="button"
+        onClick={() => {
+          setEditing(undefined)
+          setDraftPoints(undefined)
+          setEditor(true)
+          navigate('/farms/new')
+        }}
+      >
+        <Plus size={18} aria-hidden="true" />
+        {copy.addFirstFarm}
+      </button>
+    </section>
+  )
+
+  /* Public / Sign-in Shell */
+  if (!loading && !user) {
+    return (
+      <div className={`farm-app ${sunlightMode ? 'sunlight-mode' : ''}`}>
+        <a className="skip-link" href="#main-content">{copy.skipToContent}</a>
+        <header className="public-header">
+          <a className="rail-brand" href="/">
+            <span className="rail-brand-mark">
+              <Sprout size={19} aria-hidden="true" />
+            </span>
+            <span translate="no">
+              {copy.brandName}
+              <small>S2 · S1 OBSERVATION</small>
+            </span>
+          </a>
+          <div className="public-header-actions">
+            <button
+              type="button"
+              className="secondary"
+              aria-label={sunlightMode ? 'Switch to dark mode' : 'Switch to daylight mode'}
+              onClick={() => setSunlightMode(!sunlightMode)}
+            >
+              {sunlightMode ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
+              <span>{sunlightMode ? 'Dark' : 'Light'}</span>
+            </button>
+            <a className="public-status-link" href="/status" aria-label={copy.systemStatus}>
+              <Activity size={15} aria-hidden="true" />
+              <span>{copy.systemStatus}</span>
+            </a>
+          </div>
+        </header>
+        {error && (
+          <div className="global-error" role="alert">
+            <span>{error}</span>
+          </div>
+        )}
+        <AccountForm
+          onUser={u => {
+            setError('')
+            setFarmsLoaded(false)
+            setUser(u)
+            setActiveTab('home')
+            navigate('/', { replace: true })
+          }}
+        />
+        <footer className="farm-footer">
+          <span translate="no">
+            <Sprout size={14} aria-hidden="true" /> Crop Health Monitor
+          </span>
+          <span>Know your field. Grow with care.</span>
+        </footer>
+      </div>
+    )
+  }
+
+  /* Authenticated Earth Observation Mission Console Shell */
   return (
-    <div className={`farm-app ${user?.large_text ? 'large-text' : ''}`}>
+    <div
+      className={`farm-app is-authenticated ${user?.large_text ? 'large-text' : ''} ${
+        sunlightMode ? 'sunlight-mode' : ''
+      }`.trim()}
+    >
+      <ScrollProgressBar />
       <a className="skip-link" href="#main-content">
         {copy.skipToContent}
       </a>
 
-      <header className="farm-header">
+      {/* Desktop Left Sidebar Rail (transforms into frosted bottom dock on mobile <= 900px) */}
+      <aside className="app-rail" aria-label="Workspace navigation">
         <a
-          className="brand"
+          className="rail-brand"
           href="/"
           onClick={e => {
-            if (user) {
-              e.preventDefault()
-              setSelected(null)
-              setEditor(false)
-              setActiveTab('home')
-            }
+            e.preventDefault()
+            setSelected(null)
+            setEditor(false)
+            setExploreMode(false)
+            setActiveTab('home')
+            navigate('/')
           }}
         >
-          <span>
-            <Sprout size={24} />
+          <span className="rail-brand-mark">
+            <Sprout size={19} aria-hidden="true" />
           </span>
-          {copy.brandName}
+          <span translate="no">
+            {copy.brandName}
+            <small>EO MONITOR</small>
+          </span>
         </a>
-        <nav aria-label="Account controls">
-          {user && (
-            <>
+
+        <span className="rail-section-label">Workspace</span>
+        <nav className="farmer-tabs" role="tablist" aria-label="Farmer navigation">
+          {TAB_ORDER.map((tabId, idx) => {
+            const isSelected = activeTab === tabId && !editor && !exploreMode
+            const meta = copy.tabs[tabId]
+            return (
               <button
-                type="button"
-                className="text-button"
-                onClick={() => {
-                  setSelected(null)
-                  setEditor(false)
-                  setActiveTab('home')
+                key={tabId}
+                ref={el => {
+                  tabRefs.current[tabId] = el
                 }}
+                id={`tab-${tabId}`}
+                role="tab"
+                type="button"
+                aria-selected={isSelected}
+                aria-controls={`panel-${tabId}`}
+                tabIndex={isSelected ? 0 : -1}
+                className={`farmer-tab-btn ${isSelected ? 'active' : ''}`}
+                onClick={() => switchTab(tabId)}
+                onKeyDown={e => handleTabKeyDown(e, idx)}
               >
-                {copy.myFarms}
+                {tabIcon(tabId)}
+                <span className="tab-text">{meta.label}</span>
+                {tabId === 'alerts' && user?.alerts_enabled && unreadAlertsCount > 0 && (
+                  <span className="tab-badge" aria-label={`${unreadAlertsCount} unread`}>
+                    {unreadAlertsCount}
+                  </span>
+                )}
               </button>
-              <span className="user-name">{user.display_name}</span>
-              <button type="button" className="text-button" onClick={logout} disabled={busy}>
-                <LogOut size={16} />
-                {copy.signOut}
-              </button>
-            </>
-          )}
-          <a className="status-link" href="/status">
-            {copy.systemStatus} <ArrowUpRight size={14} />
-          </a>
+            )
+          })}
         </nav>
-      </header>
 
-      {user && (
-        <div className="farmer-tabs-shell">
-          <div className="farmer-tabs" role="tablist" aria-label="Farmer navigation">
-            {TAB_ORDER.map((tabId, idx) => {
-              const isSelected = activeTab === tabId && !editor && !exploreMode
-              const meta = copy.tabs[tabId]
-              return (
-                <button
-                  key={tabId}
-                  ref={el => {
-                    tabRefs.current[tabId] = el
-                  }}
-                  id={`tab-${tabId}`}
-                  role="tab"
-                  type="button"
-                  aria-selected={isSelected}
-                  aria-controls={`panel-${tabId}`}
-                  tabIndex={isSelected ? 0 : -1}
-                  className={`farmer-tab-btn ${isSelected ? 'active' : ''}`}
-                  onClick={() => switchTab(tabId)}
-                  onKeyDown={e => handleTabKeyDown(e, idx)}
-                >
-                  {tabIcon(tabId)}
-                  <span className="tab-text">{meta.label}</span>
-                  {tabId === 'alerts' && user.alerts_enabled && unreadAlertsCount > 0 && (
-                    <span className="tab-badge" aria-label={`${unreadAlertsCount} unread`}>
-                      {unreadAlertsCount}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
+        <div className="rail-controls">
+          <button
+            type="button"
+            className="rail-action-btn"
+            onClick={() => setSunlightMode(!sunlightMode)}
+          >
+            {sunlightMode ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
+            <span>{sunlightMode ? 'Obsidian dark mode' : 'Daylight field mode'}</span>
+          </button>
 
-      {loading ? (
-        <p className="loading" role="status">
-          Opening your farms…
-        </p>
-      ) : (
-        <>
-          {error && (
-            <div className="global-error" role="alert">
-              {error}{' '}
-              <button
-                className="text-button"
-                onClick={() => (user ? void loadFarms() : void loadUser())}
-              >
-                Try again
-              </button>
+          <a className="rail-status-link" href="/status">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+              <Activity size={16} aria-hidden="true" />
+              <span>{copy.systemStatus}</span>
+            </span>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </a>
+
+          <button type="button" className="rail-action-btn" onClick={logout} disabled={busy}>
+            <LogOut size={16} aria-hidden="true" />
+            <span>{copy.signOut}</span>
+          </button>
+
+          {user && (
+            <div className="rail-user-card">
+              <span className="rail-avatar" aria-hidden="true">{initials}</span>
+              <div className="rail-user-meta">
+                <strong>{user.display_name}</strong>
+                <small>@{user.username}</small>
+              </div>
             </div>
           )}
+        </div>
+      </aside>
 
-          {!user ? (
-            <AccountForm
-              onUser={u => {
-                setError('')
-                setFarmsLoaded(false)
-                setUser(u)
-                setActiveTab('home')
-              }}
-            />
-          ) : !farmsLoaded ? (
-            <p className="loading" role="status">
-              Opening your farms…
-            </p>
+      {/* Mobile Top Bar */}
+      <header className="mobile-topbar">
+        <a
+          className="rail-brand"
+          href="/"
+          style={{ padding: 0 }}
+          onClick={e => {
+            e.preventDefault()
+            switchTab('home')
+          }}
+        >
+          <span className="rail-brand-mark">
+            <Sprout size={18} aria-hidden="true" />
+          </span>
+          <span translate="no">{copy.brandName}</span>
+        </a>
+        <div className="mobile-topbar-actions">
+          <button
+            type="button"
+            className="secondary"
+            style={{ padding: '0 10px' }}
+            aria-label={sunlightMode ? 'Switch to dark mode' : 'Switch to daylight mode'}
+            onClick={() => setSunlightMode(!sunlightMode)}
+          >
+            {sunlightMode ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            className="text-button"
+            aria-label={copy.signOut}
+            onClick={logout}
+            disabled={busy}
+          >
+            <LogOut size={16} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      <div className="workspace-column">
+        {error && (
+          <div className="global-error" role="alert">
+            <span>{error}</span>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => (user ? void loadFarms() : void loadUser())}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        <main className="farm-main" id="main-content">
+          {loading || !farmsLoaded ? (
+            <WorkspaceSkeleton label="Opening your farms…" />
           ) : editor ? (
-            <main className="farm-main" id="main-content">
-              <Suspense fallback={<p className="loading" role="status">Loading editor…</p>}>
+            <ErrorBoundary fallbackTitle="Boundary editor could not load">
+              <Suspense fallback={<WorkspaceSkeleton label="Loading editor…" />}>
                 <BoundaryEditor
                   farm={editing}
                   initialPoints={draftPoints}
@@ -786,26 +656,31 @@ export default function FarmApp() {
                   onCancel={() => {
                     setEditor(false)
                     setDraftPoints(undefined)
+                    navigate(editing ? `/farms/${editing.id}` : '/')
                   }}
                 />
               </Suspense>
-            </main>
+            </ErrorBoundary>
           ) : exploreMode ? (
-            <main className="farm-main" id="main-content">
-              <Suspense fallback={<p className="loading" role="status">Loading explorer…</p>}>
+            <ErrorBoundary fallbackTitle="Area explorer could not load">
+              <Suspense fallback={<WorkspaceSkeleton label="Loading explorer…" />}>
                 <ExploreArea
                   onSaveAsFarm={pts => {
                     setEditing(undefined)
                     setDraftPoints(pts)
                     setExploreMode(false)
                     setEditor(true)
+                    navigate('/farms/new')
                   }}
-                  onClose={() => setExploreMode(false)}
+                  onClose={() => {
+                    setExploreMode(false)
+                    navigate('/')
+                  }}
                 />
               </Suspense>
-            </main>
-          ) : (
-            <main className="farm-main" id="main-content">
+            </ErrorBoundary>
+          ) : user && (
+            <>
               {activeTab === 'home' && (
                 <div role="tabpanel" id="panel-home" aria-labelledby="tab-home">
                   <HomeView
@@ -827,8 +702,12 @@ export default function FarmApp() {
                       setEditing(undefined)
                       setDraftPoints(undefined)
                       setEditor(true)
+                      navigate('/farms/new')
                     }}
-                    onExploreArea={() => setExploreMode(true)}
+                    onExploreArea={() => {
+                      setExploreMode(true)
+                      navigate('/explore')
+                    }}
                     onLoadMore={() => void loadFarms(true)}
                     onNavigate={switchTab}
                   />
@@ -838,26 +717,32 @@ export default function FarmApp() {
               {activeTab === 'my-farm' && (
                 <div role="tabpanel" id="panel-my-farm" aria-labelledby="tab-my-farm">
                   {activeFarm ? (
-                    <FarmDetail
-                      key={activeFarm.id + '-' + activeFarm.boundary_version}
-                      farm={activeFarm}
-                      lang={lang}
-                      onBack={() => {
-                        setSelected(null)
-                        setActiveTab('home')
-                      }}
-                      onRefresh={f => {
-                        setSelected(f)
-                        void loadFarms()
-                      }}
-                      onEdit={() => {
-                        setEditing(activeFarm)
-                        setEditor(true)
-                      }}
-                      onAnalysesSync={handleAnalysesSync}
-                      onZonesSync={setZonesData}
-                      onVisitsChange={handleVisitsChange}
-                    />
+                    <ErrorBoundary fallbackTitle="Farm details could not load">
+                      <Suspense fallback={<WorkspaceSkeleton label="Loading farm details…" />}>
+                        <FarmDetail
+                          key={activeFarm.id + '-' + activeFarm.boundary_version}
+                          farm={activeFarm}
+                          lang={lang}
+                          onBack={() => {
+                            setSelected(null)
+                            setActiveTab('home')
+                            navigate('/')
+                          }}
+                          onRefresh={f => {
+                            setSelected(f)
+                            void loadFarms()
+                          }}
+                          onEdit={() => {
+                            setEditing(activeFarm)
+                            setEditor(true)
+                            navigate(`/farms/${activeFarm.id}/edit`)
+                          }}
+                          onAnalysesSync={handleAnalysesSync}
+                          onZonesSync={setZonesData}
+                          onVisitsChange={handleVisitsChange}
+                        />
+                      </Suspense>
+                    </ErrorBoundary>
                   ) : (
                     renderEmptyOnboarding()
                   )}
@@ -885,16 +770,18 @@ export default function FarmApp() {
                           </label>
                         </div>
                       )}
-                      <Suspense fallback={<p className="loading" role="status">Loading alerts…</p>}>
-                        <WeatherMonitoring
-                          farm={activeFarm}
-                          activeAnalysis={activeAnalysis}
-                          lang={lang}
-                          alertsEnabled={user.alerts_enabled}
-                          refreshKey={refreshKey}
-                          onSync={handleWeatherSync}
-                        />
-                      </Suspense>
+                      <ErrorBoundary fallbackTitle="Alerts could not load">
+                        <Suspense fallback={<WorkspaceSkeleton label="Loading alerts…" />}>
+                          <WeatherMonitoring
+                            farm={activeFarm}
+                            activeAnalysis={activeAnalysis}
+                            lang={lang}
+                            alertsEnabled={user.alerts_enabled}
+                            refreshKey={refreshKey}
+                            onSync={handleWeatherSync}
+                          />
+                        </Suspense>
+                      </ErrorBoundary>
                     </>
                   ) : (
                     renderEmptyOnboarding()
@@ -923,15 +810,17 @@ export default function FarmApp() {
                           </label>
                         </div>
                       )}
-                      <Suspense fallback={<p className="loading" role="status">Loading AI tools…</p>}>
-                        <AiEvaluation
-                          farm={activeFarm}
-                          activeAnalysis={activeAnalysis}
-                          lang={lang}
-                          readAloudEnabled={user.read_aloud}
-                          onGoToMyFarm={() => switchTab('my-farm')}
-                        />
-                      </Suspense>
+                      <ErrorBoundary fallbackTitle="Ask AI could not load">
+                        <Suspense fallback={<WorkspaceSkeleton label="Loading AI tools…" />}>
+                          <AiEvaluation
+                            farm={activeFarm}
+                            activeAnalysis={activeAnalysis}
+                            lang={lang}
+                            readAloudEnabled={user.read_aloud}
+                            onGoToMyFarm={() => switchTab('my-farm')}
+                          />
+                        </Suspense>
+                      </ErrorBoundary>
                     </>
                   ) : (
                     renderEmptyOnboarding()
@@ -941,27 +830,32 @@ export default function FarmApp() {
 
               {activeTab === 'profile' && (
                 <div role="tabpanel" id="panel-profile" aria-labelledby="tab-profile">
-                  <Suspense fallback={<p className="loading" role="status">Loading profile…</p>}>
-                    <ProfileView
-                      user={user}
-                      lang={lang}
-                      farmsCount={total || farms.length}
-                      savingPrefs={savingPrefs}
-                      prefsMessage={prefsMessage}
-                      busy={busy}
-                      onUpdatePreferences={updatePreferences}
-                      onLogout={logout}
-                    />
-                  </Suspense>
+                  <ErrorBoundary fallbackTitle="Profile could not load">
+                    <Suspense fallback={<WorkspaceSkeleton label="Loading profile…" />}>
+                      <ProfileView
+                        user={user}
+                        lang={lang}
+                        farmsCount={total || farms.length}
+                        savingPrefs={savingPrefs}
+                        prefsMessage={prefsMessage}
+                        busy={busy}
+                        sunlightMode={sunlightMode}
+                        onToggleSunlightMode={setSunlightMode}
+                        onUpdatePreferences={updatePreferences}
+                        onLogout={logout}
+                      />
+                    </Suspense>
+                  </ErrorBoundary>
                 </div>
               )}
-            </main>
+            </>
           )}
-        </>
-      )}
+        </main>
+      </div>
+
       <footer className="farm-footer">
-        <span>
-          <Sprout size={16} /> Crop Health Monitor
+        <span translate="no">
+          <Sprout size={14} aria-hidden="true" /> Crop Health Monitor
         </span>
         <span>Know your field. Grow with care.</span>
       </footer>

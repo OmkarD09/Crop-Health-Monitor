@@ -237,7 +237,7 @@ export default function AiEvaluation({
                   {readAloudEnabled && (
                     <button
                       type="button"
-                      className="secondary"
+                      className={`secondary ${listening ? 'is-listening' : ''}`.trim()}
                       onClick={handleVoiceInput}
                       aria-pressed={listening}
                     >

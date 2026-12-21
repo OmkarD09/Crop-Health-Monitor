@@ -1,0 +1,214 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Menu, Sprout, User as UserIcon, X } from 'lucide-react'
+import { SITE_COPY, type Lang } from '../../data/demoFarms'
+import { useAtlas } from '../AtlasContext'
+
+const NAV_LABELS: Record<
+  Lang,
+  {
+    home: string
+    farms: string
+    explore: string
+    compare: string
+    alerts: string
+    ask: string
+    draw: string
+    profile: string
+    status: string
+    signIn: string
+  }
+> = {
+  en: {
+    home: 'Overview',
+    farms: 'My Fields',
+    explore: 'Explore',
+    compare: 'Compare',
+    alerts: 'Alerts',
+    ask: 'Ask AI',
+    draw: 'Draw Field',
+    profile: 'Profile',
+    status: 'System status',
+    signIn: 'Sign in',
+  },
+  mr: {
+    home: 'आढावा',
+    farms: 'माझी शेते',
+    explore: 'नकाशा पहा',
+    compare: 'तुलना',
+    alerts: 'सूचना',
+    ask: 'प्रश्नोत्तरे',
+    draw: 'सीमा आखा',
+    profile: 'खाते',
+    status: 'सिस्टम स्थिती',
+    signIn: 'लॉगिन',
+  },
+  hi: {
+    home: 'सारांश',
+    farms: 'मेरे खेत',
+    explore: 'नक्शा देखें',
+    compare: 'तुलना',
+    alerts: 'अलर्ट',
+    ask: 'सवाल पूछें',
+    draw: 'सीमा बनाएँ',
+    profile: 'प्रोफ़ाइल',
+    status: 'सिस्टम स्थिति',
+    signIn: 'साइन इन',
+  },
+}
+
+export default function AtlasLayout({ children }: { children: ReactNode }) {
+  const { lang, setLang, unreadAlertCount, isLive, user, authNotice, clearAuthNotice } = useAtlas()
+  const { pathname } = useLocation()
+  const isHome = pathname === '/'
+  const [scrolled, setScrolled] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const labels = NAV_LABELS[lang]
+  const brand = SITE_COPY[lang].brand
+
+  useEffect(() => {
+    setMenuOpen(false)
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [pathname])
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  const solidHeader = !isHome || scrolled || menuOpen
+
+  return (
+    <div className="atlas-shell">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
+
+      <header className={`atlas-header ${solidHeader ? 'is-scrolled' : ''}`}>
+        <Link className="atlas-wordmark" to="/">
+          <Sprout size={21} aria-hidden="true" />
+          <span>{brand}</span>
+        </Link>
+
+        <nav className="atlas-nav-links" aria-label="Primary">
+          <NavLink to="/" end>{labels.home}</NavLink>
+          <NavLink to="/farms">{labels.farms}</NavLink>
+          <NavLink to="/explore">{labels.explore}</NavLink>
+          <NavLink to="/compare">{labels.compare}</NavLink>
+          <NavLink to="/alerts" className="nav-with-count">
+            <span>{labels.alerts}</span>
+            {unreadAlertCount > 0 && (
+              <span className="nav-count" aria-label={`${unreadAlertCount} unread`}>
+                {unreadAlertCount}
+              </span>
+            )}
+          </NavLink>
+          <NavLink to="/ask">{labels.ask}</NavLink>
+        </nav>
+
+        <div className="atlas-header-right">
+          <div className="lang-switch" role="group" aria-label="Language">
+            {(['en', 'mr', 'hi'] as Lang[]).map(code => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={lang === code}
+                onClick={() => setLang(code)}
+              >
+                {code === 'en' ? 'EN' : code === 'mr' ? 'मरा' : 'हिं'}
+              </button>
+            ))}
+          </div>
+
+          <Link
+            to="/profile"
+            className={`header-profile-link desktop-profile-link ${pathname === '/profile' ? 'is-active' : ''}`}
+            aria-label={isLive ? `Account: ${user?.display_name}` : labels.signIn}
+          >
+            {isLive && <span className="mode-dot" aria-hidden="true" />}
+            <UserIcon size={15} aria-hidden="true" />
+            <span>{isLive ? user?.display_name.split(' ')[0] : labels.signIn}</span>
+          </Link>
+
+          <Link className="btn-primary header-cta desktop-only-cta" to="/draw">
+            {labels.draw}
+          </Link>
+
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(v => !v)}
+          >
+            {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          </button>
+        </div>
+      </header>
+
+      {menuOpen && (
+        <nav className="mobile-drawer" aria-label="Mobile navigation">
+          <NavLink to="/" end>{labels.home}</NavLink>
+          <NavLink to="/farms">{labels.farms}</NavLink>
+          <NavLink to="/explore">{labels.explore}</NavLink>
+          <NavLink to="/compare">{labels.compare}</NavLink>
+          <NavLink to="/alerts">
+            {labels.alerts} {unreadAlertCount > 0 ? `(${unreadAlertCount})` : ''}
+          </NavLink>
+          <NavLink to="/ask">{labels.ask}</NavLink>
+          <NavLink to="/draw">{labels.draw}</NavLink>
+          <NavLink to="/profile">{isLive ? `${labels.profile} (${user?.username})` : labels.signIn}</NavLink>
+          <NavLink to="/status">{labels.status}</NavLink>
+        </nav>
+      )}
+
+      <main id="main-content" className={isHome ? '' : 'subpage-main'}>
+        {authNotice && (
+          <div className="atlas-container" style={{ paddingTop: 16 }}>
+            <div className="mode-strip" role="status">
+              <span>{authNotice}</span>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <Link className="inline-text-link" to="/profile">
+                  {labels.signIn}
+                </Link>
+                <button type="button" className="btn-outline" onClick={clearAuthNotice}>
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {children}
+      </main>
+
+      <footer className="atlas-footer">
+        <div className="atlas-container">
+          <div className="footer-top">
+            <p className="footer-mast">{brand}</p>
+            <div className="footer-links">
+              <Link to="/">{labels.home}</Link>
+              <Link to="/farms">{labels.farms}</Link>
+              <Link to="/explore">{labels.explore}</Link>
+              <Link to="/compare">{labels.compare}</Link>
+              <Link to="/alerts">{labels.alerts}</Link>
+              <Link to="/ask">{labels.ask}</Link>
+              <Link to="/draw">{labels.draw}</Link>
+              <Link to="/profile">{labels.profile}</Link>
+              <Link to="/status">{labels.status}</Link>
+            </div>
+          </div>
+          <div className="footer-bottom">
+            <span>
+              {isLive
+                ? `Connected to live local API as @${user?.username}. Satellite anomalies remain inspection leads, not confirmed diagnoses.`
+                : 'Preview mode shows synthetic sample data. Sign in on Profile for live PostGIS farms, Sentinel scenes, and Open-Meteo weather.'}
+            </span>
+            <span>Built for clear decisions on foot.</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+  )
+}
