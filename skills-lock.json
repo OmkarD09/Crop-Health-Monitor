@@ -1,0 +1,166 @@
+{
+  "skills": {
+    "api-design": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "81d497a208fd9e18972b4a4a6fadc1a1af1de691382f02fd6d387bb505160a78",
+      "skillPath": "skills/api-design/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "design-taste-frontend": {
+      "commit": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+      "computedHash": "885144af31d84c86a175239f5afed5a1873440fb5238efd2c8ea100b48f9d445",
+      "skillPath": "skills/taste-skill/SKILL.md",
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github"
+    },
+    "docker-patterns": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "337f3f83dd67896b17c129619dbfdbc0db3c3c54adcb2e519bd9fce90fb49478",
+      "skillPath": "skills/docker-patterns/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "e2e-testing": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "1f4884ffd8b0bc8c20a7765c6f9357283f70fdc4e0c3c4a07b8104f1d6249d3e",
+      "skillPath": "skills/e2e-testing/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "ecc-guide": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "c81769a9d68540c01f0d98ba7b2aaf211ef9dcb5a519b502fd8644c8b24bf4d9",
+      "skillPath": "skills/ecc-guide/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "fastapi-patterns": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "519f717c1a362888446a492b520106f15dbcd671dce3d34096ce346f4302d2ac",
+      "skillPath": "skills/fastapi-patterns/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "frontend-a11y": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "a75b4ef44b6b14f0eef8e48238f6e8e15c44cf3d329bf517e6bbc471de74efd2",
+      "skillPath": "skills/frontend-a11y/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "frontend-patterns": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "3c9ff06bd5ac5684fcaa83376dd544a116685c67e8bf6694d4fb1772488c161c",
+      "skillPath": "skills/frontend-patterns/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "git-workflow": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "fc3b771125949785c2fcef10cfd3d8f162a39daea34f2a1042bbf64c05761382",
+      "skillPath": "skills/git-workflow/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "i18n-sync": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "058c5d625d822109fb1c1047209c2f1e64caa47ee3fda2f5f4013fe4e366373d",
+      "skillPath": "skills/i18n-sync/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "impeccable": {
+      "commit": "cd6468b3fa292d0c1625ebf275e0221d14858b77",
+      "computedHash": "b8aa2b17eacffd2d44122e1fe104c456d1998e3a8272a8ad33329980e9b2113a",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
+    "postgres-patterns": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "758f1bbc01cd005b51e04dce9a8e2a5052fbc3b0aacc35de257080a4ecc91948",
+      "skillPath": "skills/postgres-patterns/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "python-patterns": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "2771a46d843b25e27277c1acf10d1748fc75850ad3c2549dea3597db9354b0e6",
+      "skillPath": "skills/python-patterns/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "python-testing": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "8a8be888ec64744560903855e07cc667e323e52a4d1fd415809218e6fff5a241",
+      "skillPath": "skills/python-testing/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "react-patterns": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "94cbe8da465b425441563f529cee88f21c5b05ad824fd3b4272d3e9edc326f35",
+      "skillPath": "skills/react-patterns/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "react-performance": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "950e134332e3d5e1c9ea3bcbb44152d5221863d8411ae0af6cd67f4ffaf0e76e",
+      "skillPath": "skills/react-performance/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "react-testing": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "714afd851c8c43fe67ee327e28adb5e3b75caf38540abeef05e3ecb6a812c180",
+      "skillPath": "skills/react-testing/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "security-review": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "5a283b1b0370ec45a9d4e68be4cbc5a94a60130cdb036e66527350a4e4189fca",
+      "skillPath": "skills/security-review/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "taste-copywriting": {
+      "commit": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+      "computedHash": "a28154560b68fb4e0c659df38eee0569394133d0bb15ab16b6d527a295ed11b0",
+      "skillPath": "skills/taste-copywriting/SKILL.md",
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github"
+    },
+    "tdd-workflow": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "b5cde94f6a19940d9c49da2f2118c625706a9f39fe822c992455a40e2453d1ea",
+      "skillPath": "skills/tdd-workflow/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "typescript-patterns": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "d4e9a3bc0578242d37e5c6d0fc8301b78d48879a662b926b601b4a3450236273",
+      "skillPath": "skills/typescript-patterns/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "verification-loop": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "65198a623b6154f0d836dabb2c96483d8a3f45b4fe324e14f683b1db1fd5f882",
+      "skillPath": "skills/verification-loop/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "vite-patterns": {
+      "commit": "16726de9670960963ea7e8fac0253f3d23c89a5d",
+      "computedHash": "b0b6fbb9657445c7f0708cb8d185aa735f574a18877aa790bc530942208c8462",
+      "skillPath": "skills/vite-patterns/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
