@@ -17,6 +17,20 @@ html.large-text {
   --ink-primary: var(--ink);
   color: var(--ink);
   font-family: var(--font-sans);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.atlas-legacy .view-enter,
+.atlas-legacy .view-enter > *,
+.atlas-legacy .panel > *,
+.atlas-legacy .ai-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.atlas-legacy svg {
+  flex-shrink: 0;
 }
 
 .atlas-legacy .view-enter {
@@ -198,6 +212,9 @@ html.large-text {
 .atlas-legacy input:not([type='checkbox']):not([type='range']):not([type='file']),
 .atlas-legacy select,
 .atlas-legacy textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   padding: 8px 12px;
   border-radius: var(--radius-sm);
@@ -1354,6 +1371,507 @@ html.large-text {
   .atlas-legacy .wm-grid,
   .atlas-legacy .wm-weather-cols {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Complete SatelliteAnalysis, InspectionZones, AiEvaluation & Walk Sheet bridge */
+.atlas-legacy .sat-meta-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.atlas-legacy .sat-meta-bar > div {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  display: grid;
+  gap: 4px;
+}
+
+.atlas-legacy .sat-meta-bar strong {
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-legacy .sat-meta-bar small {
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.atlas-legacy .sat-workspace,
+.atlas-legacy .zone-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(280px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.atlas-legacy .sat-workspace > *,
+.atlas-legacy .zone-workspace > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.atlas-legacy .sat-toolbar,
+.atlas-legacy .zone-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.atlas-legacy .sat-layer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.atlas-legacy .sat-overlay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.atlas-legacy .sat-overlay-toggle,
+.atlas-legacy .zone-water-toggle {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.atlas-legacy .sat-opacity-control {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.atlas-legacy .sat-opacity-control input[type='range'] {
+  width: 120px;
+  accent-color: var(--moss);
+}
+
+.atlas-legacy .sat-mode-group {
+  display: inline-flex;
+  padding: 4px;
+  background: var(--paper-alt);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  gap: 4px;
+}
+
+.atlas-legacy .sat-mode-group button {
+  min-height: 40px;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--ink-muted);
+  border: 0;
+  font-size: 13px;
+}
+
+.atlas-legacy .sat-mode-group button[aria-pressed='true'] {
+  background: var(--soil);
+  color: var(--soil-ink);
+}
+
+.atlas-legacy .sat-layer-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.atlas-legacy .sat-jumps {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.atlas-legacy .sat-stage {
+  position: relative;
+  height: 420px;
+  width: 100%;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--soil);
+  border: 1px solid var(--line-strong);
+}
+
+.atlas-legacy .sat-map-host {
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.atlas-legacy .sat-pixel-layer {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.atlas-legacy .sat-split {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--white);
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 500;
+}
+
+.atlas-legacy .sat-split::before {
+  content: '';
+  position: absolute;
+  inset: 0 -16px;
+}
+
+.atlas-legacy .sat-split::after {
+  content: '‹ ›';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--paper-elevated);
+  color: var(--ink);
+  border: 2px solid var(--ochre);
+  font-weight: 700;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+}
+
+.atlas-legacy .sat-badge {
+  position: absolute;
+  top: 12px;
+  z-index: 510;
+  background: var(--soil);
+  color: var(--soil-ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+
+.atlas-legacy .sat-badge-left {
+  left: 12px;
+}
+
+.atlas-legacy .sat-badge-right {
+  right: 12px;
+}
+
+.atlas-legacy .sat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 12px 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.atlas-legacy .sat-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.atlas-legacy .sat-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+  flex: none;
+}
+
+.atlas-legacy .sat-legend .sym-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--white);
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.atlas-legacy .sat-inspector {
+  display: grid;
+  gap: 14px;
+}
+
+.atlas-legacy .sat-spot-card,
+.atlas-legacy .sat-advisory {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.atlas-legacy .sat-spot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.atlas-legacy .sat-spot-head strong {
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+
+.atlas-legacy .sat-spot-head span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.atlas-legacy .sat-spot-card p,
+.atlas-legacy .sat-advisory p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.atlas-legacy .sat-sources-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.atlas-legacy .sat-source-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+}
+
+.atlas-legacy .sat-source-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.atlas-legacy .sat-source-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.atlas-legacy .sat-history-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+
+.atlas-legacy .sat-results {
+  display: grid;
+  gap: 16px;
+}
+
+.atlas-legacy .sat-layer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.atlas-legacy .sat-section,
+.atlas-legacy .zone-section {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* InspectionZones cards & evidence */
+.atlas-legacy .zone-reconcile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.atlas-legacy .zone-reconcile strong {
+  color: var(--ink);
+}
+
+.atlas-legacy .zone-patch-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.atlas-legacy .zone-patch-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  min-height: 48px;
+  color: var(--ink);
+}
+
+.atlas-legacy .zone-patch-btn.selected {
+  border-color: var(--ink);
+  background: var(--paper-alt);
+}
+
+.atlas-legacy .zone-patch-btn small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.atlas-legacy .zone-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--white);
+  font-size: 12px;
+  font-weight: 800;
+  flex: none;
+}
+
+.atlas-legacy .zone-side {
+  display: grid;
+  gap: 16px;
+}
+
+.atlas-legacy .zone-detail-card {
+  background: var(--ochre-soft);
+  border: 1px solid var(--ochre);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.atlas-legacy .zone-next-step,
+.atlas-legacy .zone-reason {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.atlas-legacy .zone-evidence-meta {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-strong);
+  font-size: 13px;
+}
+
+.atlas-legacy .zone-evidence-meta dt {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ochre-ink);
+}
+
+.atlas-legacy .zone-evidence-meta dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+}
+
+.atlas-legacy .visit-form {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.atlas-legacy .visit-form h3 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Walk sheet stays print-only (never clutters screen!) */
+.atlas-legacy .print-walk-sheet {
+  display: none;
+}
+
+@media print {
+  .atlas-legacy .print-walk-sheet {
+    display: block;
+    color: var(--ink);
+    background: var(--white);
+  }
+  .atlas-legacy .print-sheet-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px;
+  }
+  .atlas-legacy .print-sheet-table th,
+  .atlas-legacy .print-sheet-table td {
+    border: 1px solid var(--line-strong);
+    padding: 8px 10px;
+    text-align: left;
+  }
+}
+
+@media (max-width: 1024px) {
+  .atlas-legacy .sat-meta-bar,
+  .atlas-legacy .sat-workspace,
+  .atlas-legacy .zone-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .atlas-legacy .sat-stage {
+    height: 320px;
   }
 }
 

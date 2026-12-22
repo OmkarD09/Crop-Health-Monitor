@@ -5,6 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
@@ -79,6 +80,38 @@ class BoundaryUpdate(Input):
     expected_version: int = Field(ge=1)
 
 
+class LandRecordUpdate(Input):
+    district: str = Field(default="", max_length=100)
+    taluka: str = Field(default="", max_length=100)
+    village: str = Field(default="", max_length=100)
+    gatSurveyNo: str = Field(default="", max_length=60)
+    khata8aNo: str = Field(default="", max_length=60)
+    ferfarNo: str = Field(default="", max_length=60)
+    areaUnit: Literal["hectare_are", "guntha", "acre"] = "hectare_are"
+    declaredPrimary: str = Field(default="", max_length=24)
+    declaredAre: str = Field(default="", max_length=8)
+    updatedAt: str = Field(default="", max_length=32)
+
+    @field_validator("district", "taluka", "village", "gatSurveyNo", "khata8aNo", "ferfarNo",
+                     "declaredPrimary", "declaredAre", "updatedAt")
+    @classmethod
+    def strip_text(cls, value):
+        return value.strip()
+
+    @field_validator("declaredPrimary", "declaredAre")
+    @classmethod
+    def non_negative_numeric_or_empty(cls, value):
+        if not value:
+            return ""
+        try:
+            num = float(value)
+        except ValueError as exc:
+            raise ValueError("Enter a valid non-negative number.") from exc
+        if num < 0:
+            raise ValueError("Value must be non-negative.")
+        return value
+
+
 def owned(conn, farm_id, user, lock=False):
     row = conn.execute("SELECT * FROM farms WHERE id=%s AND owner_id=%s" +
                        (" FOR UPDATE" if lock else ""), (farm_id, user["id"])).fetchone()
@@ -90,6 +123,7 @@ def owned(conn, farm_id, user, lock=False):
 FARM_SELECT = """
     SELECT f.id, f.name, f.active_boundary_version AS boundary_version,
            f.split_role, f.consent_recorded, f.consent_note, f.consented_at,
+           f.land_record,
            b.area_m2, ST_AsGeoJSON(b.polygon,15)::json AS boundary
     FROM farms f JOIN boundaries b
       ON b.farm_id=f.id AND b.version=f.active_boundary_version
@@ -181,6 +215,20 @@ def change_boundary(farm_id: UUID, data: BoundaryUpdate, user: User):
             VALUES (%s,%s,ST_SetSRID(ST_GeomFromGeoJSON(%s),4326))
         """, (farm_id, version, data.boundary.model_dump_json()))
         conn.execute("UPDATE farms SET active_boundary_version=%s WHERE id=%s", (version, farm_id))
+        return detail(conn, farm_id, user)
+
+
+@router.patch("/{farm_id}/land-record")
+def update_land_record(farm_id: UUID, data: LandRecordUpdate, user: User):
+    with connect(row_factory=dict_row) as conn:
+        owned(conn, farm_id, user, lock=True)
+        payload = data.model_dump()
+        if not payload["updatedAt"]:
+            payload["updatedAt"] = date.today().isoformat()
+        conn.execute(
+            "UPDATE farms SET land_record=%s WHERE id=%s",
+            (Jsonb(payload), farm_id),
+        )
         return detail(conn, farm_id, user)
 
 

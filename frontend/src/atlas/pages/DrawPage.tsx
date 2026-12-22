@@ -364,7 +364,8 @@ export default function DrawPage() {
                     className="btn-outline"
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    <Upload size={15} aria-hidden="true" /> Import GeoJSON / KML
+                    <Upload size={15} aria-hidden="true" />{' '}
+                    {lang === 'mr' ? 'GeoJSON / KML आयात' : lang === 'hi' ? 'GeoJSON / KML आयात' : 'Import GeoJSON / KML'}
                   </button>
                   {importNotice && (
                     <span role="status" style={{ fontSize: 13, color: 'var(--moss)', fontWeight: 600 }}>
@@ -506,7 +507,8 @@ export default function DrawPage() {
                         className="secondary"
                         onClick={() => fileInputRef.current?.click()}
                       >
-                        <Upload size={15} aria-hidden="true" /> Import GeoJSON / KML
+                        <Upload size={15} aria-hidden="true" />{' '}
+                    {lang === 'mr' ? 'GeoJSON / KML आयात' : lang === 'hi' ? 'GeoJSON / KML आयात' : 'Import GeoJSON / KML'}
                       </button>
                       <button
                         type="button"
@@ -514,7 +516,8 @@ export default function DrawPage() {
                         disabled={points.length < 3}
                         onClick={() => downloadBoundaryGeoJson(name.trim() || 'field-boundary', points)}
                       >
-                        <Download size={15} aria-hidden="true" /> Export GeoJSON
+                        <Download size={15} aria-hidden="true" />{' '}
+                        {lang === 'mr' ? 'GeoJSON डाउनलोड' : lang === 'hi' ? 'GeoJSON डाउनलोड' : 'Export GeoJSON'}
                       </button>
                     </div>
                     {importNotice && (

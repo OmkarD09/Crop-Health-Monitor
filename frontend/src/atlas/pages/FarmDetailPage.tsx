@@ -207,7 +207,8 @@ function LiveFarmDetailView({ farmId }: { farmId: string }) {
                 )
               }
             >
-              <Download size={14} aria-hidden="true" /> Export GeoJSON
+              <Download size={14} aria-hidden="true" />{' '}
+              {lang === 'mr' ? 'GeoJSON डाउनलोड' : lang === 'hi' ? 'GeoJSON डाउनलोड' : 'Export GeoJSON'}
             </button>
             <Link className="inline-text-link" to={`/compare?farm=${liveFarm.id}`}>
               Compare
@@ -237,7 +238,16 @@ function LiveFarmDetailView({ farmId }: { farmId: string }) {
         </div>
 
         <div style={{ marginTop: 28 }}>
-          <LandRecordPanel farmKey={liveFarm.id} drawnAreaM2={liveFarm.area_m2} />
+          <LandRecordPanel
+            farmKey={liveFarm.id}
+            drawnAreaM2={liveFarm.area_m2}
+            remoteMode
+            initialRemoteRecord={liveFarm.land_record ?? null}
+            onSavedRemote={updated => {
+              setLiveFarm(updated)
+              upsertLiveFarm(updated)
+            }}
+          />
         </div>
       </div>
     </section>
@@ -357,7 +367,8 @@ export default function FarmDetailPage() {
                   className="btn-ghost-light"
                   onClick={() => setConfirmRemove(true)}
                 >
-                  <Trash2 size={16} aria-hidden="true" /> Remove
+                  <Trash2 size={16} aria-hidden="true" />{' '}
+                  {lang === 'mr' ? 'काढा' : lang === 'hi' ? 'हटाएँ' : 'Remove'}
                 </button>
               )}
               {isCustomPreview && confirmRemove && (
@@ -369,7 +380,7 @@ export default function FarmDetailPage() {
                     navigate('/farms')
                   }}
                 >
-                  Confirm remove
+                  {lang === 'mr' ? 'काढण्याची खात्री करा' : lang === 'hi' ? 'हटाने की पुष्टि करें' : 'Confirm remove'}
                 </button>
               )}
             </div>

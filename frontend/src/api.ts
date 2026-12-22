@@ -12,6 +12,18 @@ export type User = {
 export type Point = [number, number]
 export type Boundary = { type: 'Polygon'; coordinates: Point[][] }
 export type Season = { id: string; crop: string; sowing_date: string; end_date: string | null }
+export type LandRecordApi = {
+  district: string
+  taluka: string
+  village: string
+  gatSurveyNo: string
+  khata8aNo: string
+  ferfarNo: string
+  areaUnit: 'hectare_are' | 'guntha' | 'acre'
+  declaredPrimary: string
+  declaredAre: string
+  updatedAt: string
+}
 export type Farm = {
   id: string
   name: string
@@ -19,6 +31,7 @@ export type Farm = {
   boundary_version: number
   boundary: Boundary
   seasons?: Season[]
+  land_record?: LandRecordApi | null
   split_role?: 'evaluation' | 'training' | 'unassigned'
   consent_recorded?: boolean
   consent_note?: string | null

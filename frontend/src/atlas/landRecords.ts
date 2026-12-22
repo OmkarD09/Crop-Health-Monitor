@@ -86,15 +86,25 @@ export function formatMaharashtraArea(areaM2: number): {
   }
 }
 
-export function compareDeclaredArea(drawnM2: number, declaredM2: number): {
+export function compareDeclaredArea(
+  drawnM2: number,
+  declaredM2: number,
+  lang: 'en' | 'mr' | 'hi' = 'en'
+): {
   status: 'match' | 'warn' | 'mismatch'
   deltaPct: number
   message: string
 } {
   const deltaPct = ((drawnM2 - declaredM2) / declaredM2) * 100
   const abs = Math.abs(deltaPct)
-  const dir = deltaPct > 0 ? 'larger' : 'smaller'
+  const dirEn = deltaPct > 0 ? 'larger' : 'smaller'
+  const dirMr = deltaPct > 0 ? 'मोठे' : 'लहान'
+  const dirHi = deltaPct > 0 ? 'बड़ा' : 'छोटा'
   if (abs <= 7) {
+    if (lang === 'mr')
+      return { status: 'match', deltaPct, message: `जुळणी योग्य: आखलेली सीमा ७/१२ क्षेत्रापासून ${abs.toFixed(1)}% च्या आत आहे.` }
+    if (lang === 'hi')
+      return { status: 'match', deltaPct, message: `सही मिलान: बनाई गई सीमा 7/12 क्षेत्र से ${abs.toFixed(1)}% के भीतर है।` }
     return {
       status: 'match',
       deltaPct,
@@ -102,16 +112,24 @@ export function compareDeclaredArea(drawnM2: number, declaredM2: number): {
     }
   }
   if (abs <= 20) {
+    if (lang === 'mr')
+      return { status: 'warn', deltaPct, message: `आखलेली सीमा ७/१२ क्षेत्रापेक्षा ${abs.toFixed(1)}% ${dirMr} आहे. बांध किंवा पोटहिस्सा तपासा.` }
+    if (lang === 'hi')
+      return { status: 'warn', deltaPct, message: `बनाई गई सीमा 7/12 क्षेत्र से ${abs.toFixed(1)}% ${dirHi} है। मेड़ या उप-विभाजन जाँचें।` }
     return {
       status: 'warn',
       deltaPct,
-      message: `Drawn boundary is ${abs.toFixed(1)}% ${dir} than your recorded 7/12 area. Check bund corners or sub-divisions.`,
+      message: `Drawn boundary is ${abs.toFixed(1)}% ${dirEn} than your recorded 7/12 area. Check bund corners or sub-divisions.`,
     }
   }
+  if (lang === 'mr')
+    return { status: 'mismatch', deltaPct, message: `आखलेली सीमा ७/१२ क्षेत्रापेक्षा ${abs.toFixed(1)}% ${dirMr} आहे. गट/सर्वे क्रमांक व कोपरे काळजीपूर्वक तपासा.` }
+  if (lang === 'hi')
+    return { status: 'mismatch', deltaPct, message: `बनाई गई सीमा 7/12 क्षेत्र से ${abs.toFixed(1)}% ${dirHi} है। गट/सर्वे नंबर और कोने जाँचें।` }
   return {
     status: 'mismatch',
     deltaPct,
-    message: `Drawn boundary is ${abs.toFixed(1)}% ${dir} than your recorded 7/12 area. Verify Gat / Survey number and plot corners carefully.`,
+    message: `Drawn boundary is ${abs.toFixed(1)}% ${dirEn} than your recorded 7/12 area. Verify Gat / Survey number and plot corners carefully.`,
   }
 }
 

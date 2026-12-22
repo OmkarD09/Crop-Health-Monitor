@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ExternalLink, FileCheck2 } from 'lucide-react'
+import { api, type Farm, type LandRecordApi, type Lang } from '../../api'
 import {
   compareDeclaredArea,
   declaredAreaToM2,
@@ -11,38 +12,190 @@ import {
 } from '../landRecords'
 import { useAtlas } from '../AtlasContext'
 
+const COPY: Record<
+  Lang,
+  {
+    heading: string
+    descLocal: string
+    descLive: string
+    district: string
+    taluka: string
+    village: string
+    gatNo: string
+    khataNo: string
+    ferfarNo: string
+    areaUnit: string
+    unitHaR: string
+    unitGuntha: string
+    unitAcre: string
+    hectares: string
+    guntha: string
+    acres: string
+    are: string
+    mappedPlot: string
+    recorded712: string
+    saveBtn: string
+    saving: string
+    savedLocal: string
+    savedLive: string
+    portalsLabel: string
+  }
+> = {
+  en: {
+    heading: 'Land record reference (7/12 · 8A · Ferfar)',
+    descLocal:
+      'Saved locally in your browser. Mahabhulekh & Maha Bhunaksha use CAPTCHAs and have no open public polygon API — enter your Gat/Survey details and 7/12 area to verify against your mapped plot.',
+    descLive:
+      'Synced to your PostgreSQL farm record. Mahabhulekh & Maha Bhunaksha use CAPTCHAs and have no open public polygon API — enter your Gat/Survey details and 7/12 area to verify against your mapped plot.',
+    district: 'District',
+    taluka: 'Taluka',
+    village: 'Village',
+    gatNo: 'Gat / Survey No.',
+    khataNo: '8A Khata No.',
+    ferfarNo: 'Latest Ferfar No.',
+    areaUnit: '7/12 Area unit',
+    unitHaR: 'Hectare – R (Are)',
+    unitGuntha: 'Guntha',
+    unitAcre: 'Acres',
+    hectares: 'Hectares',
+    guntha: 'Guntha',
+    acres: 'Acres',
+    are: 'R / Are (0–99)',
+    mappedPlot: 'Mapped plot',
+    recorded712: 'Recorded 7/12',
+    saveBtn: 'Save land record reference',
+    saving: 'Saving…',
+    savedLocal: 'Saved on this device.',
+    savedLive: 'Saved to your account.',
+    portalsLabel: 'Official Maharashtra portals (manual lookup)',
+  },
+  mr: {
+    heading: 'जमीन कागदपत्र संदर्भ (७/१२ · ८अ · फेरफार)',
+    descLocal:
+      'तुमच्या ब्राउझरमध्ये जतन. महाभूलेख व महाभू-नकाशावर CAPTCHA असल्यामुळे थेट API नाही — गट क्रमांक व ७/१२ क्षेत्र भरून नकाशावरील क्षेत्राशी जुळणी तपासा.',
+    descLive:
+      'तुमच्या खात्यात (PostgreSQL) जतन होते. महाभूलेख व महाभू-नकाशावर CAPTCHA असल्यामुळे थेट API नाही — गट क्रमांक व ७/१२ क्षेत्र भरून नकाशावरील क्षेत्राशी जुळणी तपासा.',
+    district: 'जिल्हा',
+    taluka: 'तालुका',
+    village: 'गाव',
+    gatNo: 'गट / सर्वे क्रमांक',
+    khataNo: '८अ खाते क्रमांक',
+    ferfarNo: 'शेवटचा फेरफार क्र.',
+    areaUnit: '७/१२ एकक',
+    unitHaR: 'हेक्टर – आर',
+    unitGuntha: 'गुंठा',
+    unitAcre: 'एकर',
+    hectares: 'हेक्टर',
+    guntha: 'गुंठा',
+    acres: 'एकर',
+    are: 'आर (०–९९)',
+    mappedPlot: 'मोजलेले शेत',
+    recorded712: 'नोंदवलेले ७/१२',
+    saveBtn: 'जमीन संदर्भ जतन करा',
+    saving: 'जतन होत आहे…',
+    savedLocal: 'या डिव्हाइसवर जतन केले.',
+    savedLive: 'तुमच्या खात्यात जतन केले.',
+    portalsLabel: 'अधिकृत महाराष्ट्र पोर्टल (थेट पहा)',
+  },
+  hi: {
+    heading: 'भूमि अभिलेख संदर्भ (7/12 · 8A · फेरफार)',
+    descLocal:
+      'आपके ब्राउज़र में सहेजा जाता है। महाभूलेख और महाभू-नक्शा पर CAPTCHA होने से खुला API नहीं है — गट नंबर व 7/12 रकबा भरकर नक्शे से मिलान करें।',
+    descLive:
+      'आपके खाते (PostgreSQL) में सिंक होता है। महाभूलेख और महाभू-नक्शा पर CAPTCHA होने से खुला API नहीं है — गट नंबर व 7/12 रकबा भरकर नक्शे से मिलान करें।',
+    district: 'ज़िला',
+    taluka: 'तालुका',
+    village: 'गाँव',
+    gatNo: 'गट / सर्वे नंबर',
+    khataNo: '8A खाता नंबर',
+    ferfarNo: 'नवीनतम फेरफार नं.',
+    areaUnit: '7/12 इकाई',
+    unitHaR: 'हेक्टेयर – आर',
+    unitGuntha: 'गुंठा',
+    unitAcre: 'एकड़',
+    hectares: 'हेक्टेयर',
+    guntha: 'गुंठा',
+    acres: 'एकड़',
+    are: 'आर (0–99)',
+    mappedPlot: 'नक्शे का क्षेत्र',
+    recorded712: 'दर्ज 7/12 क्षेत्र',
+    saveBtn: 'भूमि संदर्भ सहेजें',
+    saving: 'सहेज रहे हैं…',
+    savedLocal: 'इस डिवाइस पर सहेजा गया।',
+    savedLive: 'आपके खाते में सहेजा गया।',
+    portalsLabel: 'आधिकारिक महाराष्ट्र पोर्टल (मैनुअल जाँच)',
+  },
+}
+
 export default function LandRecordPanel({
   farmKey,
   drawnAreaM2,
   compact = false,
+  remoteMode = false,
+  initialRemoteRecord = null,
+  onSavedRemote,
 }: {
   farmKey: string
   drawnAreaM2: number
   compact?: boolean
+  remoteMode?: boolean
+  initialRemoteRecord?: LandRecordApi | null
+  onSavedRemote?: (farm: Farm) => void
 }) {
-  const { getLandRecord, saveLandRecord } = useAtlas()
-  const [draft, setDraft] = useState<LandRecordMeta>(() => getLandRecord(farmKey) || EMPTY_LAND_RECORD)
-  const [savedNotice, setSavedNotice] = useState(false)
+  const { lang, getLandRecord, saveLandRecord } = useAtlas()
+  const t = COPY[lang]
+  const [draft, setDraft] = useState<LandRecordMeta>(() =>
+    remoteMode && initialRemoteRecord
+      ? initialRemoteRecord
+      : getLandRecord(farmKey) || EMPTY_LAND_RECORD
+  )
+  const [saving, setSaving] = useState(false)
+  const [savedNotice, setSavedNotice] = useState('')
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    setDraft(getLandRecord(farmKey) || EMPTY_LAND_RECORD)
-    setSavedNotice(false)
+    setDraft(
+      remoteMode && initialRemoteRecord
+        ? initialRemoteRecord
+        : getLandRecord(farmKey) || EMPTY_LAND_RECORD
+    )
+    setSavedNotice('')
+    setError('')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [farmKey])
+  }, [farmKey, remoteMode])
 
   const declaredM2 = declaredAreaToM2(draft)
   const comparison =
-    declaredM2 && drawnAreaM2 > 0 ? compareDeclaredArea(drawnAreaM2, declaredM2) : null
+    declaredM2 && drawnAreaM2 > 0 ? compareDeclaredArea(drawnAreaM2, declaredM2, lang) : null
   const drawnFormatted = formatMaharashtraArea(drawnAreaM2)
 
-  function handleSave(e: React.FormEvent) {
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault()
-    saveLandRecord(farmKey, {
+    setError('')
+    setSavedNotice('')
+    const payload: LandRecordMeta = {
       ...draft,
       updatedAt: new Date().toISOString().slice(0, 10),
-    })
-    setSavedNotice(true)
-    window.setTimeout(() => setSavedNotice(false), 3000)
+    }
+
+    if (remoteMode) {
+      setSaving(true)
+      try {
+        const updated = await api<Farm>(`/farms/${farmKey}/land-record`, 'PATCH', payload)
+        onSavedRemote?.(updated)
+        setSavedNotice(t.savedLive)
+        window.setTimeout(() => setSavedNotice(''), 3200)
+      } catch (err) {
+        setError((err as Error).message)
+      } finally {
+        setSaving(false)
+      }
+      return
+    }
+
+    saveLandRecord(farmKey, payload)
+    setSavedNotice(t.savedLocal)
+    window.setTimeout(() => setSavedNotice(''), 3200)
   }
 
   return (
@@ -64,14 +217,14 @@ export default function LandRecordPanel({
           }}
         >
           <FileCheck2 size={20} style={{ flexShrink: 0 }} aria-hidden="true" />
-          <span>Land record reference (7/12 · 8A · Ferfar)</span>
+          <span>{t.heading}</span>
         </h2>
         <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.5 }}>
-          Optional local reference saved in your browser. Mahabhulekh & Maha Bhunaksha use CAPTCHAs and have no open public polygon API — enter your Gat/Survey details and 7/12 area to verify against your mapped plot.
+          {remoteMode ? t.descLive : t.descLocal}
         </p>
       </div>
 
-      <form className="atlas-form" onSubmit={handleSave}>
+      <form className="atlas-form" onSubmit={e => void handleSave(e)}>
         <div
           style={{
             display: 'grid',
@@ -80,7 +233,7 @@ export default function LandRecordPanel({
           }}
         >
           <label>
-            <span>District</span>
+            <span>{t.district}</span>
             <input
               type="text"
               placeholder="e.g. Chhatrapati Sambhajinagar"
@@ -89,7 +242,7 @@ export default function LandRecordPanel({
             />
           </label>
           <label>
-            <span>Taluka</span>
+            <span>{t.taluka}</span>
             <input
               type="text"
               placeholder="e.g. Paithan"
@@ -98,7 +251,7 @@ export default function LandRecordPanel({
             />
           </label>
           <label>
-            <span>Village</span>
+            <span>{t.village}</span>
             <input
               type="text"
               placeholder="e.g. Dhangaon"
@@ -116,7 +269,7 @@ export default function LandRecordPanel({
           }}
         >
           <label>
-            <span>Gat / Survey No.</span>
+            <span>{t.gatNo}</span>
             <input
               type="text"
               placeholder="e.g. 142/2A"
@@ -125,7 +278,7 @@ export default function LandRecordPanel({
             />
           </label>
           <label>
-            <span>8A Khata No.</span>
+            <span>{t.khataNo}</span>
             <input
               type="text"
               placeholder="e.g. 584"
@@ -134,7 +287,7 @@ export default function LandRecordPanel({
             />
           </label>
           <label>
-            <span>Latest Ferfar No.</span>
+            <span>{t.ferfarNo}</span>
             <input
               type="text"
               placeholder="e.g. 2914"
@@ -152,24 +305,24 @@ export default function LandRecordPanel({
           }}
         >
           <label>
-            <span>7/12 Area unit</span>
+            <span>{t.areaUnit}</span>
             <select
               value={draft.areaUnit}
               onChange={e => setDraft(d => ({ ...d, areaUnit: e.target.value as LandAreaUnit }))}
             >
-              <option value="hectare_are">Hectare – R (Are)</option>
-              <option value="guntha">Guntha</option>
-              <option value="acre">Acres</option>
+              <option value="hectare_are">{t.unitHaR}</option>
+              <option value="guntha">{t.unitGuntha}</option>
+              <option value="acre">{t.unitAcre}</option>
             </select>
           </label>
 
           <label>
             <span>
               {draft.areaUnit === 'hectare_are'
-                ? 'Hectares'
+                ? t.hectares
                 : draft.areaUnit === 'guntha'
-                  ? 'Guntha'
-                  : 'Acres'}
+                  ? t.guntha
+                  : t.acres}
             </span>
             <input
               type="number"
@@ -183,7 +336,7 @@ export default function LandRecordPanel({
 
           {draft.areaUnit === 'hectare_are' && (
             <label>
-              <span>R / Are (0–99)</span>
+              <span>{t.are}</span>
               <input
                 type="number"
                 min="0"
@@ -210,11 +363,11 @@ export default function LandRecordPanel({
           }}
         >
           <div>
-            <strong>Mapped plot:</strong> {drawnFormatted.hectareAre} ({drawnFormatted.acres} ac / {drawnFormatted.guntha} guntha)
+            <strong>{t.mappedPlot}:</strong> {drawnFormatted.hectareAre} ({drawnFormatted.acres} ac / {drawnFormatted.guntha} guntha)
           </div>
           {declaredM2 !== null && (
             <div>
-              <strong>Recorded 7/12:</strong> {formatMaharashtraArea(declaredM2).hectareAre} ({formatMaharashtraArea(declaredM2).acres} ac)
+              <strong>{t.recorded712}:</strong> {formatMaharashtraArea(declaredM2).hectareAre} ({formatMaharashtraArea(declaredM2).acres} ac)
             </div>
           )}
           {comparison && (
@@ -235,13 +388,19 @@ export default function LandRecordPanel({
           )}
         </div>
 
+        {error && (
+          <p className="draw-error" role="alert">
+            {error}
+          </p>
+        )}
+
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-          <button type="submit" className="btn-outline">
-            Save land record reference
+          <button type="submit" className="btn-outline" disabled={saving}>
+            {saving ? t.saving : t.saveBtn}
           </button>
           {savedNotice && (
             <span role="status" style={{ fontSize: 13, color: 'var(--moss)', fontWeight: 600 }}>
-              Saved on this device.
+              {savedNotice}
             </span>
           )}
         </div>
@@ -249,7 +408,7 @@ export default function LandRecordPanel({
 
       <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12, display: 'grid', gap: 8 }}>
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-soft)' }}>
-          Official Maharashtra portals (manual lookup)
+          {t.portalsLabel}
         </span>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {OFFICIAL_PORTALS.map(portal => (
