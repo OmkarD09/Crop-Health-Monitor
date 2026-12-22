@@ -6,7 +6,7 @@ import { ArrowRight } from 'lucide-react'
 import heroAerial from '../../assets/hero-aerial.jpg'
 import farmerWalk from '../../assets/farmer-walk.jpg'
 import leafMacro from '../../assets/leaf-macro.jpg'
-import { SITE_COPY, type Lang } from '../../data/demoFarms'
+import { HOME_SHOWCASE_FARM, SITE_COPY, type Lang } from '../../data/demoFarms'
 import { useAtlas } from '../AtlasContext'
 import OrbitalCompare from '../components/OrbitalCompare'
 
@@ -274,7 +274,7 @@ export default function HomePage() {
             <h2>{copy.compareHeading}</h2>
             <p>{copy.compareLead}</p>
           </div>
-          {farms[0] && <OrbitalCompare farm={farms[0]} lang={lang} />}
+          <OrbitalCompare farm={HOME_SHOWCASE_FARM} lang={lang} />
           <div className="home-compare-cta">
             <p>{hc.compareMoreText}</p>
             <Link className="btn-outline" to="/compare">

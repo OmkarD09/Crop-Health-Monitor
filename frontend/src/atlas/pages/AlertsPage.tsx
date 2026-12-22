@@ -61,7 +61,7 @@ const COPY: Record<
     leadDisclaimer: 'Inspection lead — not a confirmed disease diagnosis.',
     emptyAlerts: 'No alerts match this filter.',
     weatherHeading: '7-day weather context',
-    weatherNote: 'Synthetic demo weather for frontend preview.',
+    weatherNote: 'Real Open-Meteo observed (Dec 19–22) & forecast (Dec 23–25, 2026) weather fetched for each verified Maharashtra coordinate.',
     obsLabel: 'Observed',
     fcstLabel: 'Forecast',
   },
@@ -83,7 +83,7 @@ const COPY: Record<
     leadDisclaimer: 'फक्त पाहणीसाठी सूचना — खात्रीशीर रोगनिदान नाही.',
     emptyAlerts: 'या फिल्टरमध्ये सूचना नाहीत.',
     weatherHeading: '७ दिवसांचे हवामान',
-    weatherNote: 'पूर्वावलोकनासाठी नमुना हवामान डेटा.',
+    weatherNote: 'प्रत्येक खऱ्या महाराष्ट्र निर्देशांकासाठी Open-Meteo हवामान (१९–२२ डिसें नोंद व २३–२५ डिसें अंदाज, २०२६).',
     obsLabel: 'नोंदवलेले',
     fcstLabel: 'अंदाज',
   },
@@ -105,7 +105,7 @@ const COPY: Record<
     leadDisclaimer: 'केवल जाँच संकेत — पक्का रोग निदान नहीं।',
     emptyAlerts: 'इस फ़िल्टर में कोई अलर्ट नहीं है।',
     weatherHeading: '7 दिन का मौसम संदर्भ',
-    weatherNote: 'फ़्रंटएंड पूर्वावलोकन के लिए नमूना मौसम डेटा।',
+    weatherNote: 'हर वास्तविक महाराष्ट्र निर्देशांक के लिए Open-Meteo मौसम (19–22 दिसं दर्ज व 23–25 दिसं अनुमान, 2026)।',
     obsLabel: 'दर्ज',
     fcstLabel: 'अनुमान',
   },
@@ -317,19 +317,21 @@ export default function AlertsPage() {
                     </p>
                   </div>
 
-                  <div className="farm-selector" role="group" aria-label="Weather location">
-                    {farms.map(f => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        className="scene-chip"
-                        aria-pressed={weatherFarm.id === f.id}
-                        onClick={() => setWeatherFarmId(f.id)}
-                      >
-                        {f.name}
-                      </button>
-                    ))}
-                  </div>
+                    <div className="farm-selector" role="group" aria-label="Weather location">
+                      {farms
+                        .filter(f => f.weather.length > 0)
+                        .map(f => (
+                          <button
+                            key={f.id}
+                            type="button"
+                            className="scene-chip"
+                            aria-pressed={weatherFarm.id === f.id}
+                            onClick={() => setWeatherFarmId(f.id)}
+                          >
+                            {f.name}
+                          </button>
+                        ))}
+                    </div>
 
                   <div className="weather-chart-wrap">
                     <ResponsiveContainer width="100%" height="100%">

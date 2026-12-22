@@ -50,9 +50,9 @@ const COPY: Record<
     listening: 'Listening…',
     speechUnsupported: 'Read aloud is not supported in this browser.',
     micUnsupported: 'Voice input is not supported in this browser. Type your question instead.',
-    grounded: (date, pct) => `Grounded in ${date} pass (${pct}% clear sky) and 7-day sample weather`,
+    grounded: (date, pct) => `Grounded in ${date} Copernicus pass (${pct}% clear sky) & Open-Meteo weather`,
     clearThread: 'Reset thread',
-    disclaimer: 'Preview mode runs locally from synthetic records. Sign in on Profile for live grounded analysis Q&A and ML candidate evaluation.',
+    disclaimer: 'Preview Q&A uses real Maharashtra coordinates, Sentinel overpass dates/cloud %, and Open-Meteo weather (greenness curves remain illustrative until signed in).',
   },
   mr: {
     title: 'माहितीवर आधारित प्रश्नोत्तरे',
@@ -66,9 +66,9 @@ const COPY: Record<
     listening: 'ऐकत आहे…',
     speechUnsupported: 'या ब्राउझरमध्ये मोठ्याने वाचण्याची सुविधा उपलब्ध नाही.',
     micUnsupported: 'या ब्राउझरमध्ये माईक सुविधा उपलब्ध नाही. कृपया टाइप करा.',
-    grounded: (date, pct) => `${date} प्रतिमेवर (${pct}% स्वच्छ) व नमुना हवामानावर आधारित`,
+    grounded: (date, pct) => `${date} Copernicus पास (${pct}% स्वच्छ) व Open-Meteo हवामानावर आधारित`,
     clearThread: 'इतिहास साफ करा',
-    disclaimer: 'पूर्वावलोकन उत्तरे स्थानिक नमुना माहितीवर चालतात. ML मूल्यांकनासाठी लॉगिन करा.',
+    disclaimer: 'पूर्वावलोकन उत्तरे खरे निर्देशांक, Sentinel तारखा व Open-Meteo हवामानावर आधारित आहेत (लॉगिनपूर्वी हिरवळ आलेख संदर्भासाठी).',
   },
   hi: {
     title: 'तथ्यों पर आधारित प्रश्नोत्तर',
@@ -82,9 +82,9 @@ const COPY: Record<
     listening: 'सुन रहे हैं…',
     speechUnsupported: 'इस ब्राउज़र में बोलकर सुनाने की सुविधा उपलब्ध नहीं है।',
     micUnsupported: 'इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है। कृपया टाइप करें।',
-    grounded: (date, pct) => `${date} पास (${pct}% साफ़) और नमूना मौसम पर आधारित`,
+    grounded: (date, pct) => `${date} Copernicus पास (${pct}% साफ़) व Open-Meteo मौसम पर आधारित`,
     clearThread: 'चैट रीसेट करें',
-    disclaimer: 'पूर्वावलोकन उत्तर स्थानीय नमूना डेटा से बनते हैं। ML मूल्यांकन के लिए साइन इन करें।',
+    disclaimer: 'पूर्वावलोकन उत्तर वास्तविक निर्देशांक, Sentinel पास तारीखों और Open-Meteo मौसम पर आधारित हैं (साइन इन तक हरियाली ग्राफ़ संदर्भ प्रोफ़ाइल)।',
   },
 }
 
@@ -333,7 +333,11 @@ export default function AskPage() {
                         <div className="qa-turn-a">
                           <p style={{ margin: 0 }}>{turn.answer}</p>
                           <div className="qa-turn-meta">
-                            <span>{t.grounded(turn.groundedDate, turn.clearPct)}</span>
+                            <span>
+                              {turn.clearPct > 0
+                                ? t.grounded(turn.groundedDate, turn.clearPct)
+                                : 'Custom boundary — sign in for live Copernicus Sentinel-2/1 passes'}
+                            </span>
                             <button
                               type="button"
                               className="speak-btn"

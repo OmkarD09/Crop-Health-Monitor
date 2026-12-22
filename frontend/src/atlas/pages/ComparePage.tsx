@@ -29,7 +29,7 @@ const COPY: Record<
     lead: 'Drag across natural colour, canopy shift, and radar moisture lenses, then review dated satellite passes below.',
     openDossier: 'Open field dossier',
     imageryNote:
-      'Preview imagery is illustrative sample photography paired with each saved plot’s synthetic zone readings. Sign in on Profile for live Sentinel-2 & Sentinel-1 analysis.',
+      'Layer imagery is illustrative photography. Coordinates, MGRS tile dates, tile cloud %, and 7-day ERA5 rain totals below are real public Copernicus Sentinel & Open-Meteo records (fetched Dec 22, 2026). Sign in for pixel-level raster diffs.',
     archiveHeading: 'Observation pass archive',
     colDate: 'Date',
     colSat: 'Satellite',
@@ -43,7 +43,7 @@ const COPY: Record<
     title: 'उपग्रह तुलना',
     lead: 'नैसर्गिक रंग, हिरवळ बदल आणि रडार ओलावा स्लायडरवर पहा आणि खालील तारखांची यादी तपासा.',
     openDossier: 'शेताची संपूर्ण माहिती',
-    imageryNote: 'ही प्रतिमा नमुना पूर्वावलोकन आहे. थेट Sentinel-2 व Sentinel-1 प्रतिमांसाठी लॉगिन करा.',
+    imageryNote: 'प्रतिमा संदर्भासाठी आहे; खालील MGRS तारखा, ढग प्रमाण व ७ दिवसांचा पाऊस खरे Copernicus Sentinel आणि Open-Meteo डेटा आहेत. थेट पिक्सेल विश्लेषणासाठी लॉगिन करा.',
     archiveHeading: 'उपग्रह प्रतिमा तारीख यादी',
     colDate: 'तारीख',
     colSat: 'उपग्रह',
@@ -57,7 +57,7 @@ const COPY: Record<
     title: 'सैटेलाइट तुलना',
     lead: 'प्राकृतिक रंग, हरियाली बदलाव और रडार नमी स्लाइडर से जाँचें और नीचे तारीखों की पूरी तालिका देखें।',
     openDossier: 'खेत विवरण खोलें',
-    imageryNote: 'यह पूर्वावलोकन छवि नमूना फ़ोटोग्राफ़ी है। लाइव Sentinel-2 व Sentinel-1 विश्लेषण के लिए साइन इन करें।',
+    imageryNote: 'तस्वीर संदर्भ के लिए है; नीचे MGRS पास तारीखें, बादल % व 7 दिन की बारिश असली Copernicus Sentinel और Open-Meteo रिकॉर्ड हैं। लाइव पिक्सेल विश्लेषण के लिए साइन इन करें।',
     archiveHeading: 'अवलोकन पास तालिका',
     colDate: 'तारीख़',
     colSat: 'सैटेलाइट',
@@ -185,7 +185,8 @@ export default function ComparePage() {
                   </span>
                   <span>{farm.village}</span>
                   <span>{farm.crop[lang]}</span>
-                  <span>{farm.clearPct}% clear</span>
+                  <span>{farm.scenes.length ? `${farm.clearPct}% clear` : 'No scenes yet'}</span>
+                  {farm.mgrsTile && <span className="mono">{farm.mgrsTile}</span>}
                   <span className="mono">{farm.coords}</span>
                   <Link className="inline-text-link" to={`/farms/${farm.id}`}>
                     {t.openDossier}
@@ -195,6 +196,7 @@ export default function ComparePage() {
                 <OrbitalCompare key={farm.id} farm={farm} lang={lang} />
                 <p className="compare-note">{t.imageryNote}</p>
 
+                {farm.scenes.length > 0 && (
                 <div style={{ marginTop: 56 }}>
                   <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 28, margin: '0 0 12px' }}>
                     {t.archiveHeading}
@@ -235,6 +237,7 @@ export default function ComparePage() {
                     </table>
                   </div>
                 </div>
+                )}
               </>
             )
           )}

@@ -53,7 +53,7 @@ const COPY: Record<
     emptyTitle: 'No matching fields',
     emptyBody: 'Try another search term or clear the crop filter to view every saved boundary.',
     clearFilters: 'Clear filters',
-    signInPrompt: 'Showing synthetic sample farms. Sign in on Profile to view and edit your PostGIS farms.',
+    signInPrompt: 'Public Maharashtra reference plots with real coordinates, Sentinel tile metadata & Open-Meteo weather. Sign in for your PostGIS farms.',
     signInLink: 'Sign in',
     liveBadge: 'Live PostGIS workspace',
     loadMore: 'Load more fields',
@@ -78,7 +78,7 @@ const COPY: Record<
     emptyTitle: 'जुळणारे शेत आढळले नाही',
     emptyBody: 'सर्व शेते पाहण्यासाठी दुसरा शब्द शोधा किंवा फिल्टर काढा.',
     clearFilters: 'फिल्टर काढा',
-    signInPrompt: 'नमुना शेते दाखवली आहेत. तुमची PostGIS शेते पाहण्यासाठी लॉगिन करा.',
+    signInPrompt: 'सार्वजनिक महाराष्ट्र संदर्भ शेते (खरे निर्देशांक, Sentinel तारखा व Open-Meteo हवामान). तुमच्या PostGIS शेतांसाठी लॉगिन करा.',
     signInLink: 'लॉगिन करा',
     liveBadge: 'थेट PostGIS खाते',
     loadMore: 'अजून शेते पहा',
@@ -103,7 +103,7 @@ const COPY: Record<
     emptyTitle: 'कोई मेल खाता खेत नहीं',
     emptyBody: 'सभी खेत देखने के लिए दूसरा शब्द आज़माएँ या फ़िल्टर हटाएँ।',
     clearFilters: 'फ़िल्टर हटाएँ',
-    signInPrompt: 'नमूना खेत दिखाए जा रहे हैं। अपने PostGIS खेत देखने के लिए साइन इन करें।',
+    signInPrompt: 'सार्वजनिक महाराष्ट्र संदर्भ खेत (असली निर्देशांक, Sentinel पास व Open-Meteo मौसम)। अपने PostGIS खेतों के लिए साइन इन करें।',
     signInLink: 'साइन इन करें',
     liveBadge: 'लाइव PostGIS कार्यक्षेत्र',
     loadMore: 'और खेत लोड करें',
@@ -497,11 +497,11 @@ export default function FarmsPage() {
                         </div>
                         <div>
                           <dt>{t.clearSky}</dt>
-                          <dd>{farm.clearPct}%</dd>
+                          <dd>{farm.scenes.length ? `${farm.clearPct}%` : '—'}</dd>
                         </div>
                         <div>
                           <dt>{t.lastPass}</dt>
-                          <dd>{farm.lastClearDate.slice(5)}</dd>
+                          <dd>{farm.scenes.length ? farm.lastClearDate.slice(5) : '—'}</dd>
                         </div>
                       </dl>
                     </div>

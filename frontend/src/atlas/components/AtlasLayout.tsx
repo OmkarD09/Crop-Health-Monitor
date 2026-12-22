@@ -203,7 +203,7 @@ export default function AtlasLayout({ children }: { children: ReactNode }) {
             <span>
               {isLive
                 ? `Connected to live local API as @${user?.username}. Satellite anomalies remain inspection leads, not confirmed diagnoses.`
-                : 'Preview mode shows synthetic sample data. Sign in on Profile for live PostGIS farms, Sentinel scenes, and Open-Meteo weather.'}
+                : 'Preview mode uses real Maharashtra coordinates, Copernicus Sentinel tile metadata & Open-Meteo weather (greenness curves are illustrative). Sign in for live PostGIS farms.'}
             </span>
             <span>Built for clear decisions on foot.</span>
           </div>

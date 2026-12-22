@@ -266,7 +266,7 @@ export default function FarmDetailPage() {
 
   const [selectedSceneIdx, setSelectedSceneIdx] = useState(0)
   const [selectedZoneId, setSelectedZoneId] = useState('')
-  const [visitDate, setVisitDate] = useState('2026-12-16')
+  const [visitDate, setVisitDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [visitPatch, setVisitPatch] = useState('Patch #1')
   const [visitOutcome, setVisitOutcome] = useState<DemoVisit['outcome']>('dry_soil')
   const [visitNote, setVisitNote] = useState('')
@@ -341,8 +341,10 @@ export default function FarmDetailPage() {
                 <span>{farm.village}</span>
                 <span>{farm.crop[lang]}</span>
                 <span className="mono">{farm.coords}</span>
+                {farm.elevationM != null && <span>{farm.elevationM} m</span>}
+                {farm.mgrsTile && <span className="mono">{farm.mgrsTile}</span>}
                 <span>
-                  {t.sown}: {farm.sownDate}
+                  {farm.cycleLabel?.[lang] ?? t.sown}: {farm.sownDate}
                 </span>
               </div>
             </div>
@@ -391,7 +393,10 @@ export default function FarmDetailPage() {
       <section className="atlas-band detail-screen-only">
         <div className="atlas-container">
           <div className="mode-strip" role="note">
-            <span>Preview dossier with synthetic readings. Sign in on Profile for live Sentinel scenes, boundary versioning, and crop seasons.</span>
+            <span>
+              {farm.dataSourceNote?.[lang] ??
+                'Reference dossier using real coordinates and public Sentinel/Open-Meteo metadata. Sign in on Profile for live pixel analysis, boundary versioning, and crop seasons.'}
+            </span>
             <Link className="inline-text-link" to="/profile">Sign in</Link>
           </div>
 
@@ -400,79 +405,90 @@ export default function FarmDetailPage() {
               <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 26, margin: '0 0 14px' }}>
                 {t.chartHeading}
               </h2>
-              <div className="studio-chart-wrap" style={{ height: 260 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={farm.scenes} margin={{ top: 10, right: 12, left: -10, bottom: 0 }}>
-                    <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fill: 'var(--ink-soft)', fontSize: 12 }} />
-                    <YAxis
-                      yAxisId="left"
-                      domain={[0.3, 0.9]}
-                      tick={{ fill: 'var(--ink-soft)', fontSize: 12 }}
-                    />
-                    <YAxis
-                      yAxisId="right"
-                      orientation="right"
-                      domain={[0, 'dataMax + 6']}
-                      tick={{ fill: 'var(--river)', fontSize: 12 }}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        background: 'var(--paper-elevated)',
-                        border: '1px solid var(--line-strong)',
-                        borderRadius: 6,
-                        color: 'var(--ink)',
-                        fontSize: 13,
-                      }}
-                    />
-                    <Bar
-                      yAxisId="right"
-                      dataKey="rain7dMm"
-                      name="7d rain (mm)"
-                      fill="var(--river)"
-                      fillOpacity={0.35}
-                      radius={[3, 3, 0, 0]}
-                      isAnimationActive={false}
-                    />
-                    <Line
-                      yAxisId="left"
-                      type="monotone"
-                      dataKey="medianGreenness"
-                      name="Median greenness"
-                      stroke="var(--moss)"
-                      strokeWidth={2.5}
-                      dot={{ r: 4, fill: 'var(--moss)' }}
-                      isAnimationActive={false}
-                    />
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </div>
-
-              <div className="scene-strip" role="group" aria-label="Observation pass dates">
-                {farm.scenes.map((scene, idx) => (
-                  <button
-                    key={scene.date}
-                    type="button"
-                    className="scene-chip"
-                    aria-pressed={selectedSceneIdx === idx}
-                    onClick={() => setSelectedSceneIdx(idx)}
-                  >
-                    {scene.label}
-                  </button>
-                ))}
-              </div>
-
-              {activeScene && (
-                <div className="scene-detail-strip" aria-live="polite">
-                  <span>
-                    <strong>{activeScene.date}</strong>
-                  </span>
-                  <span>{activeScene.satellite}</span>
-                  <span>{activeScene.resolution}</span>
-                  <span>{activeScene.clearPct}% clear</span>
-                  <span>Greenness {activeScene.medianGreenness}</span>
-                  <span>Rain 7d: {activeScene.rain7dMm} mm</span>
+              {farm.scenes.length === 0 ? (
+                <div className="empty-dossier" style={{ marginTop: 8 }}>
+                  <p>
+                    No Copernicus Sentinel passes have been fetched for this custom boundary yet. Sign in on Profile to search live Sentinel-2 L2A &amp; Sentinel-1 scenes for {farm.coords}.
+                  </p>
+                  <Link className="btn-outline" to="/profile">Sign in for live scenes</Link>
                 </div>
+              ) : (
+                <>
+                  <div className="studio-chart-wrap" style={{ height: 260 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <ComposedChart data={farm.scenes} margin={{ top: 10, right: 12, left: -10, bottom: 0 }}>
+                        <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="label" tick={{ fill: 'var(--ink-soft)', fontSize: 12 }} />
+                        <YAxis
+                          yAxisId="left"
+                          domain={[0.15, 0.9]}
+                          tick={{ fill: 'var(--ink-soft)', fontSize: 12 }}
+                        />
+                        <YAxis
+                          yAxisId="right"
+                          orientation="right"
+                          domain={[0, 'dataMax + 6']}
+                          tick={{ fill: 'var(--river)', fontSize: 12 }}
+                        />
+                        <Tooltip
+                          contentStyle={{
+                            background: 'var(--paper-elevated)',
+                            border: '1px solid var(--line-strong)',
+                            borderRadius: 6,
+                            color: 'var(--ink)',
+                            fontSize: 13,
+                          }}
+                        />
+                        <Bar
+                          yAxisId="right"
+                          dataKey="rain7dMm"
+                          name="7d rain (mm)"
+                          fill="var(--river)"
+                          fillOpacity={0.35}
+                          radius={[3, 3, 0, 0]}
+                          isAnimationActive={false}
+                        />
+                        <Line
+                          yAxisId="left"
+                          type="monotone"
+                          dataKey="medianGreenness"
+                          name="Reference greenness"
+                          stroke="var(--moss)"
+                          strokeWidth={2.5}
+                          dot={{ r: 4, fill: 'var(--moss)' }}
+                          isAnimationActive={false}
+                        />
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  <div className="scene-strip" role="group" aria-label="Observation pass dates">
+                    {farm.scenes.map((scene, idx) => (
+                      <button
+                        key={scene.date}
+                        type="button"
+                        className="scene-chip"
+                        aria-pressed={selectedSceneIdx === idx}
+                        onClick={() => setSelectedSceneIdx(idx)}
+                      >
+                        {scene.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {activeScene && (
+                    <div className="scene-detail-strip" aria-live="polite">
+                      <span>
+                        <strong>{activeScene.date}</strong>
+                      </span>
+                      <span>{activeScene.satellite}</span>
+                      <span>{activeScene.resolution}</span>
+                      <span>{activeScene.clearPct}% clear</span>
+                      <span>Ref greenness {activeScene.medianGreenness}</span>
+                      <span>Rain 7d: {activeScene.rain7dMm} mm</span>
+                    </div>
+                  )}
+                </>
               )}
             </div>
 

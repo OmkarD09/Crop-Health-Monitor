@@ -169,6 +169,7 @@ export default function DrawPage() {
   const [draftLon, setDraftLon] = useState('')
   const [draftLat, setDraftLat] = useState('')
   const [error, setError] = useState('')
+  const [savingPreview, setSavingPreview] = useState(false)
   const [importNotice, setImportNotice] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [importedLivePoints, setImportedLivePoints] = useState<Point[] | undefined>()
@@ -238,7 +239,7 @@ export default function DrawPage() {
     setError('')
   }
 
-  function handlePreviewSubmit(e: React.FormEvent) {
+  async function handlePreviewSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (points.length < 3) {
       setError(t.errCorners)
@@ -261,6 +262,51 @@ export default function DrawPage() {
     const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
     const newId = `${slug || 'field'}-${Date.now().toString(36)}`
 
+    // Attempt live public Open-Meteo fetch for the drawn centroid (no API key, CORS-enabled).
+    setSavingPreview(true)
+    let weatherDays: DemoFarm['weather'] = []
+    let elevationM: number | undefined
+    try {
+      const controller = new AbortController()
+      const timer = window.setTimeout(() => controller.abort(), 5000)
+      const res = await fetch(
+        `https://api.open-meteo.com/v1/forecast?latitude=${avgLat.toFixed(4)}&longitude=${avgLon.toFixed(4)}&past_days=3&forecast_days=4&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Asia%2FKolkata`,
+        { signal: controller.signal }
+      )
+      window.clearTimeout(timer)
+      if (res.ok) {
+        const json = (await res.json()) as {
+          elevation?: number
+          daily?: {
+            time: string[]
+            temperature_2m_min: number[]
+            temperature_2m_max: number[]
+            precipitation_sum: number[]
+          }
+        }
+        elevationM = typeof json.elevation === 'number' ? Math.round(json.elevation) : undefined
+        const d = json.daily
+        if (d?.time?.length) {
+          const todayIso = new Date().toISOString().slice(0, 10)
+          weatherDays = d.time.map((iso, i) => {
+            const dt = new Date(`${iso}T12:00:00`)
+            const day = dt.toLocaleDateString('en-US', { weekday: 'short' })
+            const date = dt.toLocaleDateString('en-US', { month: 'short', day: '2-digit' })
+            return {
+              day,
+              date,
+              kind: iso <= todayIso ? 'obs' : 'fcst',
+              minC: Number(d.temperature_2m_min[i].toFixed(1)),
+              maxC: Number(d.temperature_2m_max[i].toFixed(1)),
+              rainMm: Number(d.precipitation_sum[i].toFixed(1)),
+            }
+          })
+        }
+      }
+    } catch {
+      /* offline or aborted: leave weather empty rather than inventing fake values */
+    }
+
     const newFarm: DemoFarm = {
       id: newId,
       name: cleanName,
@@ -269,15 +315,29 @@ export default function DrawPage() {
       sownDate,
       acres,
       hectares,
-      coords: `${avgLat.toFixed(3)}°N  ${avgLon.toFixed(3)}°E`,
+      coords: `${avgLat.toFixed(4)}°N  ${avgLon.toFixed(4)}°E`,
+      lat: Number(avgLat.toFixed(4)),
+      lon: Number(avgLon.toFixed(4)),
+      elevationM,
+      dataSourceNote: {
+        en: weatherDays.length
+          ? 'Real drawn coordinates & live Open-Meteo weather. Satellite passes require signing in to PostGIS mode.'
+          : 'Real drawn coordinates stored locally. Sign in to fetch live Open-Meteo weather and Copernicus Sentinel-2/1 passes.',
+        mr: weatherDays.length
+          ? 'खरे काढलेले निर्देशांक व थेट Open-Meteo हवामान. उपग्रह पाससाठी लॉगिन करा.'
+          : 'खरे निर्देशांक ब्राउझरमध्ये जतन झाले. थेट हवामान व उपग्रह पाससाठी लॉगिन करा.',
+        hi: weatherDays.length
+          ? 'वास्तविक खींचे गए निर्देशांक व लाइव Open-Meteo मौसम। सैटेलाइट पास के लिए साइन इन करें।'
+          : 'वास्तविक निर्देशांक स्थानीय रूप से सहेजे गए। लाइव मौसम व सैटेलाइट पास के लिए साइन इन करें।',
+      },
       polygon: pctPoly,
       summary: {
-        en: 'Newly mapped boundary added in browser preview. Ready for baseline checks.',
-        mr: 'नवीन आखलेली सीमा ब्राउझर पूर्वावलोकनात जतन केली आहे.',
-        hi: 'नई बनाई गई सीमा ब्राउज़र पूर्वावलोकन में सहेजी गई है।',
+        en: 'Custom boundary saved in browser preview. Sign in on Profile to query Copernicus Sentinel-2 and Sentinel-1 scenes for these exact coordinates.',
+        mr: 'नवीन सीमा ब्राउझरमध्ये जतन केली आहे. या निर्देशांकांसाठी थेट उपग्रह प्रतिमा पाहण्याकरिता लॉगिन करा.',
+        hi: 'नई सीमा ब्राउज़र में सहेजी गई है। इन निर्देशांकों के लाइव सैटेलाइट दृश्यों के लिए साइन इन करें।',
       },
-      lastClearDate: '2026-12-14',
-      clearPct: 94,
+      lastClearDate: '—',
+      clearPct: 0,
       zones: [
         {
           id: `${newId}-z1`,
@@ -295,30 +355,18 @@ export default function DrawPage() {
             hi: 'मेड़ के अनुसार सीमा के कोनों की पुष्टि कर लें।',
           },
           evidence: {
-            en: 'Baseline synthetic boundary created on the Leaflet map preview.',
-            mr: 'नकाशावर तयार केलेली प्राथमिक नमुना सीमा.',
-            hi: 'नक्शे पर बनाई गई प्रारंभिक नमूना सीमा।',
+            en: 'Baseline boundary drawn on Leaflet map. No satellite scenes analyzed yet.',
+            mr: 'नकाशावर काढलेली सीमा. अद्याप उपग्रह विश्लेषण झालेले नाही.',
+            hi: 'नक्शे पर बनाई गई सीमा। अभी सैटेलाइट विश्लेषण नहीं हुआ है।',
           },
         },
       ],
-      scenes: [
-        { date: '2026-10-18', label: 'Oct 18', satellite: 'Sentinel-2 L2A', resolution: '10 m', clearPct: 91, medianGreenness: 0.56, rain7dMm: 8 },
-        { date: '2026-11-05', label: 'Nov 05', satellite: 'Sentinel-1 RTC', resolution: '10 m', clearPct: 100, medianGreenness: 0.61, rain7dMm: 0 },
-        { date: '2026-11-24', label: 'Nov 24', satellite: 'Sentinel-2 L2A', resolution: '10 m', clearPct: 88, medianGreenness: 0.63, rain7dMm: 2 },
-        { date: '2026-12-14', label: 'Dec 14', satellite: 'Sentinel-2 L2A', resolution: '10 m', clearPct: 94, medianGreenness: 0.64, rain7dMm: 0 },
-      ],
-      weather: [
-        { day: 'Thu', date: 'Dec 10', kind: 'obs', minC: 16, maxC: 30, rainMm: 0 },
-        { day: 'Fri', date: 'Dec 11', kind: 'obs', minC: 16, maxC: 30, rainMm: 0 },
-        { day: 'Sat', date: 'Dec 12', kind: 'obs', minC: 17, maxC: 31, rainMm: 0.5 },
-        { day: 'Sun', date: 'Dec 13', kind: 'obs', minC: 16, maxC: 29, rainMm: 0 },
-        { day: 'Mon', date: 'Dec 14', kind: 'fcst', minC: 15, maxC: 30, rainMm: 0 },
-        { day: 'Tue', date: 'Dec 15', kind: 'fcst', minC: 15, maxC: 30, rainMm: 0 },
-        { day: 'Wed', date: 'Dec 16', kind: 'fcst', minC: 16, maxC: 31, rainMm: 0 },
-      ],
+      scenes: [],
+      weather: weatherDays,
       initialVisits: [],
     }
 
+    setSavingPreview(false)
     addCustomFarm(newFarm)
     navigate(`/farms/${newId}`)
   }
@@ -541,7 +589,7 @@ export default function DrawPage() {
                         <input
                           type="number"
                           step="any"
-                          placeholder="75.382"
+                          placeholder="75.406"
                           value={draftLon}
                           onChange={e => setDraftLon(e.target.value)}
                         />
@@ -551,7 +599,7 @@ export default function DrawPage() {
                         <input
                           type="number"
                           step="any"
-                          placeholder="19.476"
+                          placeholder="19.487"
                           value={draftLat}
                           onChange={e => setDraftLat(e.target.value)}
                         />
@@ -624,8 +672,8 @@ export default function DrawPage() {
                       </p>
                     )}
 
-                    <button type="submit" className="btn-primary">
-                      {t.saveBtn}
+                    <button type="submit" className="btn-primary" disabled={savingPreview}>
+                      {savingPreview ? 'Saving & checking weather…' : t.saveBtn}
                     </button>
                   </form>
                 </div>
