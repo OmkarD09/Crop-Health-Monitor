@@ -140,6 +140,8 @@ export default function FarmsPage() {
     liveFarms,
     liveTotal,
     liveLoading,
+    liveError,
+    refreshLiveFarms,
     loadMoreLiveFarms,
     farms,
     unreadAlertCount,
@@ -152,6 +154,12 @@ export default function FarmsPage() {
   useEffect(() => {
     document.title = `${t.title} — ${site.brand}`
   }, [t.title, site.brand])
+
+  useEffect(() => {
+    if (isLive) {
+      void refreshLiveFarms()
+    }
+  }, [isLive, refreshLiveFarms])
 
   const cropOptions = useMemo(() => {
     const seen = new Map<string, string>()
@@ -284,7 +292,15 @@ export default function FarmsPage() {
           </div>
 
           {isLive ? (
-            liveLoading && liveFarms.length === 0 ? (
+            liveError && liveFarms.length === 0 ? (
+              <div className="empty-dossier" role="alert">
+                <h2>Could not load saved farms</h2>
+                <p>{liveError}</p>
+                <button type="button" className="btn-outline" onClick={() => void refreshLiveFarms()}>
+                  Try again
+                </button>
+              </div>
+            ) : liveLoading && liveFarms.length === 0 ? (
               <p style={{ color: 'var(--ink-muted)' }}>Loading saved PostGIS fields…</p>
             ) : filteredLive.length === 0 ? (
               <div className="empty-dossier">

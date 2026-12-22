@@ -131,6 +131,7 @@ type AtlasContextValue = {
   liveFarms: Farm[]
   liveTotal: number
   liveLoading: boolean
+  liveError: string
   refreshLiveFarms: () => Promise<void>
   loadMoreLiveFarms: () => Promise<void>
   upsertLiveFarm: (farm: Farm) => void
@@ -166,6 +167,7 @@ export function AtlasProvider({ children }: { children: ReactNode }) {
   const [liveFarms, setLiveFarms] = useState<Farm[]>([])
   const [liveTotal, setLiveTotal] = useState(0)
   const [liveLoading, setLiveLoading] = useState(false)
+  const [liveError, setLiveError] = useState('')
   const [liveUnreadAlerts, setLiveUnreadAlerts] = useState(0)
 
   const [lang, setLangState] = useState<Lang>(() => readJson<Lang>(STORAGE_LANG, 'en'))
@@ -226,6 +228,7 @@ export function AtlasProvider({ children }: { children: ReactNode }) {
 
   const refreshLiveFarms = useCallback(async () => {
     setLiveLoading(true)
+    setLiveError('')
     try {
       const res = await api<{ items: Farm[]; total: number }>('/farms?offset=0')
       setLiveFarms(res.items)
@@ -241,8 +244,8 @@ export function AtlasProvider({ children }: { children: ReactNode }) {
       } else {
         setLiveUnreadAlerts(0)
       }
-    } catch {
-      /* errors surface on the consuming pages */
+    } catch (err) {
+      setLiveError(err instanceof Error ? err.message : 'Could not load saved farms.')
     } finally {
       setLiveLoading(false)
     }
@@ -274,6 +277,7 @@ export function AtlasProvider({ children }: { children: ReactNode }) {
     } else {
       setLiveFarms([])
       setLiveTotal(0)
+      setLiveError('')
       setLiveUnreadAlerts(0)
     }
   }, [user, refreshLiveFarms])
@@ -515,6 +519,7 @@ export function AtlasProvider({ children }: { children: ReactNode }) {
       liveFarms,
       liveTotal,
       liveLoading,
+      liveError,
       refreshLiveFarms,
       loadMoreLiveFarms,
       upsertLiveFarm,
@@ -552,6 +557,7 @@ export function AtlasProvider({ children }: { children: ReactNode }) {
       liveFarms,
       liveTotal,
       liveLoading,
+      liveError,
       refreshLiveFarms,
       loadMoreLiveFarms,
       upsertLiveFarm,

@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { LogOut, Menu, Sprout, User as UserIcon, X } from 'lucide-react'
+import { ChevronDown, LogOut, Menu, Sprout, User as UserIcon, X } from 'lucide-react'
 import { SITE_COPY, type Lang } from '../../data/demoFarms'
 import { useAtlas } from '../AtlasContext'
 
@@ -68,7 +68,9 @@ export default function AtlasLayout({ children }: { children: ReactNode }) {
   const isHome = pathname === '/'
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const profileMenuRef = useRef<HTMLDivElement>(null)
   const labels = NAV_LABELS[lang]
   const brand = SITE_COPY[lang].brand
 
@@ -77,6 +79,7 @@ export default function AtlasLayout({ children }: { children: ReactNode }) {
     try {
       await logout()
       setMenuOpen(false)
+      setProfileMenuOpen(false)
       if (pathname.startsWith('/farms/') && pathname !== '/farms') {
         navigate('/login')
       }
@@ -87,8 +90,27 @@ export default function AtlasLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setMenuOpen(false)
+    setProfileMenuOpen(false)
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [pathname])
+
+  useEffect(() => {
+    if (!profileMenuOpen) return
+    function onDocClick(e: MouseEvent) {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false)
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setProfileMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onDocClick)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onDocClick)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [profileMenuOpen])
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40)
@@ -142,27 +164,45 @@ export default function AtlasLayout({ children }: { children: ReactNode }) {
           </div>
 
           {isLive ? (
-            <>
-              <Link
-                to="/profile"
-                className={`header-profile-link desktop-profile-link ${pathname === '/profile' ? 'is-active' : ''}`}
-                aria-label={`Account: ${user?.display_name}`}
+            <div className="profile-menu-wrap desktop-profile-link" ref={profileMenuRef}>
+              <button
+                type="button"
+                className={`header-profile-link ${profileMenuOpen || pathname === '/profile' ? 'is-active' : ''}`}
+                aria-haspopup="menu"
+                aria-expanded={profileMenuOpen}
+                aria-label={`Account menu: ${user?.display_name}`}
+                onClick={() => setProfileMenuOpen(v => !v)}
               >
                 <span className="mode-dot" aria-hidden="true" />
                 <UserIcon size={15} aria-hidden="true" />
                 <span>{user?.display_name.split(' ')[0]}</span>
-              </Link>
-              <button
-                type="button"
-                className="header-signout-btn desktop-profile-link"
-                disabled={signingOut}
-                onClick={() => void handleSignOut()}
-                aria-label={labels.signOut}
-              >
-                <LogOut size={15} aria-hidden="true" />
-                <span>{labels.signOut}</span>
+                <ChevronDown size={14} aria-hidden="true" />
               </button>
-            </>
+
+              {profileMenuOpen && (
+                <div className="profile-dropdown" role="menu" aria-label={labels.profile}>
+                  <Link
+                    to="/profile"
+                    role="menuitem"
+                    className="profile-dropdown-item"
+                    onClick={() => setProfileMenuOpen(false)}
+                  >
+                    <UserIcon size={15} aria-hidden="true" />
+                    <span>{labels.profile}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="profile-dropdown-item is-danger"
+                    disabled={signingOut}
+                    onClick={() => void handleSignOut()}
+                  >
+                    <LogOut size={15} aria-hidden="true" />
+                    <span>{labels.signOut}</span>
+                  </button>
+                </div>
+              )}
+            </div>
           ) : (
             <Link
               to="/login"

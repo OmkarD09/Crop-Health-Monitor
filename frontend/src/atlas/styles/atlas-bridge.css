@@ -1056,38 +1056,66 @@ html.large-text {
   border-color: var(--white);
 }
 
-.header-signout-btn {
-  display: inline-flex;
+.header-profile-link {
+  background: transparent;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+
+.profile-menu-wrap {
+  position: relative;
+}
+
+.profile-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 176px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-strong);
+  background: var(--paper-elevated);
+  color: var(--ink);
+  display: grid;
+  gap: 4px;
+  z-index: 950;
+}
+
+.profile-dropdown-item {
+  width: 100%;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 40px;
   padding: 8px 12px;
+  border: 0;
   border-radius: var(--radius-sm);
-  border: 1px solid currentColor;
   background: transparent;
-  color: inherit;
+  color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  white-space: nowrap;
+  text-decoration: none;
+  text-align: left;
   cursor: pointer;
-  transition: opacity var(--dur-fast) ease, background var(--dur-fast) ease;
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
 }
 
-.header-signout-btn:hover:not(:disabled) {
+.profile-dropdown-item:hover:not(:disabled) {
   background: var(--paper-alt);
-  border-color: var(--ink);
 }
 
-.atlas-header:not(.is-scrolled) .header-signout-btn:hover:not(:disabled) {
-  background: var(--scrim-mid);
-  border-color: var(--white);
+.profile-dropdown-item.is-danger {
+  color: var(--vermilion);
 }
 
-.header-signout-btn:disabled {
+.profile-dropdown-item.is-danger:hover:not(:disabled) {
+  background: var(--vermilion-soft);
+}
+
+.profile-dropdown-item:disabled {
   background: var(--paper-alt);
   color: var(--ink-soft);
-  border-color: var(--line);
   cursor: wait;
 }
 
