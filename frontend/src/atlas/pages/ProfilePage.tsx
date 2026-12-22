@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, ExternalLink, RotateCcw, Type } from 'lucide-react'
+import { ArrowUpRight, ExternalLink, LogOut, RotateCcw, Type } from 'lucide-react'
 import ProfileView from '../../ProfileView'
 import { SITE_COPY, type Lang } from '../../data/demoFarms'
 import { useAtlas } from '../AtlasContext'
@@ -138,24 +138,48 @@ export default function ProfilePage() {
       <section className="atlas-band">
         <div className="atlas-container">
           {isLive && user ? (
-            <div className="atlas-legacy">
-              <ProfileView
-                user={user}
-                lang={lang}
-                farmsCount={liveTotal}
-                savingPrefs={savingPrefs}
-                prefsMessage={prefsMessage}
-                busy={busy}
-                onUpdatePreferences={updatePreferences}
-                onLogout={async () => {
-                  setBusy(true)
-                  try {
-                    await logout()
-                  } finally {
-                    setBusy(false)
-                  }
-                }}
-              />
+            <div style={{ display: 'grid', gap: 20 }}>
+              <div className="mode-strip is-live" role="status">
+                <span>
+                  <span className="mode-dot" aria-hidden="true" />
+                  Signed in as <strong>{user.display_name}</strong> (@{user.username})
+                </span>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true)
+                    try {
+                      await logout()
+                    } finally {
+                      setBusy(false)
+                    }
+                  }}
+                >
+                  <LogOut size={15} aria-hidden="true" />{' '}
+                  {lang === 'mr' ? 'लॉग आउट' : lang === 'hi' ? 'साइन आउट' : 'Sign out'}
+                </button>
+              </div>
+              <div className="atlas-legacy">
+                <ProfileView
+                  user={user}
+                  lang={lang}
+                  farmsCount={liveTotal}
+                  savingPrefs={savingPrefs}
+                  prefsMessage={prefsMessage}
+                  busy={busy}
+                  onUpdatePreferences={updatePreferences}
+                  onLogout={async () => {
+                    setBusy(true)
+                    try {
+                      await logout()
+                    } finally {
+                      setBusy(false)
+                    }
+                  }}
+                />
+              </div>
             </div>
           ) : (
             <div className="auth-split">
@@ -237,6 +261,9 @@ export default function ProfilePage() {
                   <button type="submit" className="btn-primary" disabled={busy}>
                     {busy ? 'Please wait…' : mode === 'login' ? t.submitSignIn : t.submitRegister}
                   </button>
+                  <Link className="inline-text-link" to="/login" style={{ fontSize: 13 }}>
+                    {lang === 'mr' ? 'स्वतंत्र लॉगिन पृष्ठ उघडा' : lang === 'hi' ? 'अलग लॉगिन पेज खोलें' : 'Open dedicated login page'}
+                  </Link>
                 </form>
               </div>
 

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Menu, Sprout, User as UserIcon, X } from 'lucide-react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { LogOut, Menu, Sprout, User as UserIcon, X } from 'lucide-react'
 import { SITE_COPY, type Lang } from '../../data/demoFarms'
 import { useAtlas } from '../AtlasContext'
 
@@ -17,6 +17,7 @@ const NAV_LABELS: Record<
     profile: string
     status: string
     signIn: string
+    signOut: string
   }
 > = {
   en: {
@@ -30,6 +31,7 @@ const NAV_LABELS: Record<
     profile: 'Profile',
     status: 'System status',
     signIn: 'Sign in',
+    signOut: 'Sign out',
   },
   mr: {
     home: 'आढावा',
@@ -42,6 +44,7 @@ const NAV_LABELS: Record<
     profile: 'खाते',
     status: 'सिस्टम स्थिती',
     signIn: 'लॉगिन',
+    signOut: 'लॉग आउट',
   },
   hi: {
     home: 'सारांश',
@@ -54,17 +57,33 @@ const NAV_LABELS: Record<
     profile: 'प्रोफ़ाइल',
     status: 'सिस्टम स्थिति',
     signIn: 'साइन इन',
+    signOut: 'साइन आउट',
   },
 }
 
 export default function AtlasLayout({ children }: { children: ReactNode }) {
-  const { lang, setLang, unreadAlertCount, isLive, user, authNotice, clearAuthNotice } = useAtlas()
+  const { lang, setLang, unreadAlertCount, isLive, user, authNotice, clearAuthNotice, logout } = useAtlas()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const isHome = pathname === '/'
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const labels = NAV_LABELS[lang]
   const brand = SITE_COPY[lang].brand
+
+  async function handleSignOut() {
+    setSigningOut(true)
+    try {
+      await logout()
+      setMenuOpen(false)
+      if (pathname.startsWith('/farms/') && pathname !== '/farms') {
+        navigate('/login')
+      }
+    } finally {
+      setSigningOut(false)
+    }
+  }
 
   useEffect(() => {
     setMenuOpen(false)
@@ -122,15 +141,39 @@ export default function AtlasLayout({ children }: { children: ReactNode }) {
             ))}
           </div>
 
-          <Link
-            to="/profile"
-            className={`header-profile-link desktop-profile-link ${pathname === '/profile' ? 'is-active' : ''}`}
-            aria-label={isLive ? `Account: ${user?.display_name}` : labels.signIn}
-          >
-            {isLive && <span className="mode-dot" aria-hidden="true" />}
-            <UserIcon size={15} aria-hidden="true" />
-            <span>{isLive ? user?.display_name.split(' ')[0] : labels.signIn}</span>
-          </Link>
+          {isLive ? (
+            <>
+              <Link
+                to="/profile"
+                className={`header-profile-link desktop-profile-link ${pathname === '/profile' ? 'is-active' : ''}`}
+                aria-label={`Account: ${user?.display_name}`}
+              >
+                <span className="mode-dot" aria-hidden="true" />
+                <UserIcon size={15} aria-hidden="true" />
+                <span>{user?.display_name.split(' ')[0]}</span>
+              </Link>
+              <button
+                type="button"
+                className="header-signout-btn desktop-profile-link"
+                disabled={signingOut}
+                onClick={() => void handleSignOut()}
+                aria-label={labels.signOut}
+              >
+                <LogOut size={15} aria-hidden="true" />
+                <span>{labels.signOut}</span>
+              </button>
+            </>
+          ) : (
+            <Link
+              to="/login"
+              state={{ from: pathname }}
+              className={`header-profile-link desktop-profile-link ${pathname === '/login' ? 'is-active' : ''}`}
+              aria-label={labels.signIn}
+            >
+              <UserIcon size={15} aria-hidden="true" />
+              <span>{labels.signIn}</span>
+            </Link>
+          )}
 
           <Link className="btn-primary header-cta desktop-only-cta" to="/draw">
             {labels.draw}
@@ -159,8 +202,27 @@ export default function AtlasLayout({ children }: { children: ReactNode }) {
           </NavLink>
           <NavLink to="/ask">{labels.ask}</NavLink>
           <NavLink to="/draw">{labels.draw}</NavLink>
-          <NavLink to="/profile">{isLive ? `${labels.profile} (${user?.username})` : labels.signIn}</NavLink>
-          <NavLink to="/status">{labels.status}</NavLink>
+          {isLive ? (
+            <>
+              <NavLink to="/profile">{`${labels.profile} (${user?.username})`}</NavLink>
+              <NavLink to="/status">{labels.status}</NavLink>
+              <button
+                type="button"
+                className="mobile-signout-btn"
+                disabled={signingOut}
+                onClick={() => void handleSignOut()}
+              >
+                <LogOut size={18} aria-hidden="true" />
+                <span>{labels.signOut}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <NavLink to="/login" state={{ from: pathname }}>{labels.signIn}</NavLink>
+              <NavLink to="/profile">{labels.profile}</NavLink>
+              <NavLink to="/status">{labels.status}</NavLink>
+            </>
+          )}
         </nav>
       )}
 
@@ -170,7 +232,7 @@ export default function AtlasLayout({ children }: { children: ReactNode }) {
             <div className="mode-strip" role="status">
               <span>{authNotice}</span>
               <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <Link className="inline-text-link" to="/profile">
+                <Link className="inline-text-link" to="/login" state={{ from: pathname }}>
                   {labels.signIn}
                 </Link>
                 <button type="button" className="btn-outline" onClick={clearAuthNotice}>

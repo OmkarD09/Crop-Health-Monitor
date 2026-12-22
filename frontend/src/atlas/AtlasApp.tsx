@@ -12,6 +12,7 @@ const AlertsPage = lazy(() => import('./pages/AlertsPage'))
 const AskPage = lazy(() => import('./pages/AskPage'))
 const DrawPage = lazy(() => import('./pages/DrawPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
 const StatusPage = lazy(() => import('./pages/StatusPage'))
 
 function PageFallback() {
@@ -41,6 +42,8 @@ export default function AtlasApp() {
             <Route path="/ask-ai" element={<Navigate to="/ask" replace />} />
             <Route path="/draw" element={<DrawPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signin" element={<Navigate to="/login" replace />} />
             <Route path="/status" element={<StatusPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
