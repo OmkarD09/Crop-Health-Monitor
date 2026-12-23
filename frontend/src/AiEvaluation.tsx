@@ -78,7 +78,7 @@ export default function AiEvaluation({
       const res = await api<AssistantReport>(`/analyses/${activeAnalysis.id}/ask`, 'POST', {
         language: lang,
         question: q.trim() || null,
-        compare_candidates: true,
+        compare_candidates: false,
       })
       setAssistantReport(res)
     } catch (e) {
@@ -150,14 +150,32 @@ export default function AiEvaluation({
   const hasUsableAnalysis =
     activeAnalysis && (activeAnalysis.state === 'ready' || activeAnalysis.state === 'partial')
 
+  const simpleHeading =
+    lang === 'mr' ? 'तुमच्या शेताबद्दल विचारा' : lang === 'hi' ? 'अपने खेत के बारे में पूछें' : 'Ask about your field'
+  const simpleSub =
+    lang === 'mr'
+      ? 'एक साधा प्रश्न विचारा आणि तुमच्या शेतातील खऱ्या उपग्रह माहितीवर आधारित थेट उत्तर मिळवा.'
+      : lang === 'hi'
+        ? 'एक आसान सवाल पूछें और अपने खेत के असली सैटेलाइट डेटा पर आधारित सीधा उत्तर पाएँ।'
+        : 'Ask one simple question and get a plain answer based only on your field’s real satellite readings.'
+  const simpleAskLabel =
+    lang === 'mr' ? 'उत्तर मिळवा' : lang === 'hi' ? 'उत्तर पाएँ' : 'Get answer'
+  const simpleBusyLabel =
+    lang === 'mr' ? 'उत्तर शोधत आहे…' : lang === 'hi' ? 'उत्तर खोज रहे हैं…' : 'Getting answer…'
+  const techToggleLabel =
+    lang === 'mr'
+      ? 'तांत्रिक तपशील (अभियंते / मूल्यांकनासाठी)'
+      : lang === 'hi'
+        ? 'तकनीकी विवरण (वैकल्पिक)'
+        : 'Technical details (model checks & ML gate)'
+
   return (
     <section className="panel ai-section" aria-labelledby="ai-heading">
       <div className="sat-header">
         <div>
-          <p className="eyebrow">{copy.eyebrow}</p>
-          <h2 id="ai-heading">{copy.heading}</h2>
+          <h2 id="ai-heading">{simpleHeading}</h2>
           <p className="sat-subtitle">
-            {copy.subtitle} ({farm.name})
+            {simpleSub} ({farm.name})
           </p>
         </div>
       </div>
@@ -180,108 +198,123 @@ export default function AiEvaluation({
             </p>
           )}
 
-          <div className="ai-grid">
-            <div className="ai-card">
-              <div className="ai-card-head">
-                <h3><MessageSquare size={17} /> Ask AI (M02)</h3>
-                <div className="sat-mode-group" role="group" aria-label="Explanation language">
-                  {(['en', 'mr', 'hi'] as Lang[]).map(code => (
-                    <button
-                      key={code}
-                      type="button"
-                      aria-pressed={lang === code}
-                      onClick={() => {
-                        setLang(code)
-                        setQuestion(UI_COPY[code].askAiTab.examples[0])
-                      }}
-                    >
-                      {LANG_LABELS[code]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="ai-examples" role="group" aria-label={copy.exampleQuestionsLabel}>
-                {copy.examples.map(ex => (
+          <div className="ai-card" style={{ maxWidth: 820 }}>
+            <div className="ai-card-head">
+              <h3><MessageSquare size={17} /> {farm.name}</h3>
+              <div className="sat-mode-group" role="group" aria-label="Explanation language">
+                {(['en', 'mr', 'hi'] as Lang[]).map(code => (
                   <button
-                    key={ex}
+                    key={code}
                     type="button"
-                    className="secondary ai-example-chip"
+                    aria-pressed={lang === code}
                     onClick={() => {
-                      setQuestion(ex)
-                      void askQuestion(ex)
+                      setLang(code)
+                      setQuestion(UI_COPY[code].askAiTab.examples[0])
                     }}
                   >
-                    {ex}
+                    {LANG_LABELS[code]}
                   </button>
                 ))}
               </div>
+            </div>
 
-              <form
-                className="ai-ask-form"
-                onSubmit={e => {
-                  e.preventDefault()
-                  void askQuestion()
-                }}
-              >
-                <label>
-                  {copy.questionLabel}
-                  <input
-                    value={question}
-                    onChange={e => setQuestion(e.target.value)}
-                    maxLength={300}
-                    placeholder={copy.questionPlaceholder}
-                  />
-                </label>
-                <div className="ai-ask-actions">
+            <div className="ai-examples" role="group" aria-label={copy.exampleQuestionsLabel}>
+              {copy.examples.map(ex => (
+                <button
+                  key={ex}
+                  type="button"
+                  className="secondary ai-example-chip"
+                  onClick={() => {
+                    setQuestion(ex)
+                    void askQuestion(ex)
+                  }}
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+
+            <form
+              className="ai-ask-form"
+              onSubmit={e => {
+                e.preventDefault()
+                void askQuestion()
+              }}
+            >
+              <label>
+                {copy.questionLabel}
+                <input
+                  value={question}
+                  onChange={e => setQuestion(e.target.value)}
+                  maxLength={300}
+                  placeholder={copy.questionPlaceholder}
+                />
+              </label>
+              <div className="ai-ask-actions">
+                {readAloudEnabled && (
+                  <button
+                    type="button"
+                    className={`secondary ${listening ? 'is-listening' : ''}`.trim()}
+                    onClick={handleVoiceInput}
+                    aria-pressed={listening}
+                  >
+                    <Mic size={16} />
+                    {listening ? copy.voiceListening : copy.voiceAsk}
+                  </button>
+                )}
+                <button type="submit" disabled={asking}>
+                  <Bot size={16} />
+                  {asking ? simpleBusyLabel : simpleAskLabel}
+                </button>
+              </div>
+            </form>
+
+            {voiceNote && (
+              <p className="map-note" role="status">
+                {voiceNote}
+              </p>
+            )}
+
+            {assistantReport && (
+              <div className="ai-answer-box" aria-live="polite">
+                <p className="ai-answer-text" style={{ fontSize: 17, lineHeight: 1.6, margin: 0 }}>
+                  {assistantReport.answer}
+                </p>
+                <div className="ai-answer-meta" style={{ marginTop: 12 }}>
+                  <small style={{ color: 'var(--ink-soft)' }}>
+                    {assistantReport.facts?.latest_date
+                      ? lang === 'mr'
+                        ? `शेवटची प्रतिमा: ${assistantReport.facts.latest_date} · फक्त पाहणीसाठी सूचना`
+                        : lang === 'hi'
+                          ? `नवीनतम दृश्य: ${assistantReport.facts.latest_date} · केवल जाँच संकेत`
+                          : `Based on ${assistantReport.facts.latest_date} satellite pass · Inspection lead, not a diagnosis`
+                      : copy.verifiedAnswer}
+                  </small>
                   {readAloudEnabled && (
                     <button
                       type="button"
-                      className={`secondary ${listening ? 'is-listening' : ''}`.trim()}
-                      onClick={handleVoiceInput}
-                      aria-pressed={listening}
+                      className="secondary"
+                      onClick={handleSpeakAnswer}
+                      aria-pressed={speaking}
                     >
-                      <Mic size={16} />
-                      {listening ? copy.voiceListening : copy.voiceAsk}
+                      {speaking ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                      {speaking ? copy.stopAnswer : copy.listenAnswer}
                     </button>
                   )}
-                  <button type="submit" disabled={asking}>
-                    <Bot size={16} />
-                    {asking ? copy.checkingButton : copy.submitButton}
-                  </button>
                 </div>
-              </form>
+                {speechNote && <small className="hint">{speechNote}</small>}
+              </div>
+            )}
+          </div>
 
-              {voiceNote && (
-                <p className="map-note" role="status">
-                  {voiceNote}
-                </p>
-              )}
-
+          <details style={{ marginTop: 24, maxWidth: 820 }}>
+            <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 600, color: 'var(--ink-muted)', padding: '8px 0' }}>
+              {techToggleLabel}
+            </summary>
+            <div style={{ display: 'grid', gap: 16, marginTop: 12 }}>
               {assistantReport && (
-                <div className="ai-answer-box">
-                  <div className="ai-answer-meta">
-                    <strong>{copy.verifiedAnswer}</strong>
-                    <div className="ai-meta-actions">
-                      {readAloudEnabled && (
-                        <button
-                          type="button"
-                          className="secondary"
-                          onClick={handleSpeakAnswer}
-                          aria-pressed={speaking}
-                        >
-                          {speaking ? <VolumeX size={15} /> : <Volume2 size={15} />}
-                          {speaking ? copy.stopAnswer : copy.listenAnswer}
-                        </button>
-                      )}
-                      <span className="sat-status-pill">
-                        Source: {assistantReport.source_used === 'template_fallback' ? 'Template fallback (no GPU)' : assistantReport.source_used}
-                      </span>
-                    </div>
-                  </div>
-                  {speechNote && <small className="hint">{speechNote}</small>}
-                  <p className="ai-answer-text">{assistantReport.answer}</p>
-
+                <div className="ai-card">
+                  <h3 style={{ margin: 0, fontSize: 15 }}>Model grounding check</h3>
                   <div className="ai-cand-list" aria-label="Assistant candidate comparison">
                     {assistantReport.candidates.map(c => (
                       <div key={c.candidate} className="ai-cand-row">
@@ -297,63 +330,63 @@ export default function AiEvaluation({
                   </div>
                 </div>
               )}
-            </div>
 
-            <div className="ai-card">
-              <div className="ai-card-head">
-                <h3><Cpu size={17} /> {copy.techEvalTitle}</h3>
-                <button type="button" className="secondary" onClick={() => void runMlEval()} disabled={runningMl}>
-                  {runningMl ? 'Evaluating…' : copy.runMl}
-                </button>
-              </div>
-              <p className="hint">{copy.techEvalSubtitle}</p>
+              <div className="ai-card">
+                <div className="ai-card-head">
+                  <h3><Cpu size={17} /> {copy.techEvalTitle}</h3>
+                  <button type="button" className="secondary" onClick={() => void runMlEval()} disabled={runningMl}>
+                    {runningMl ? 'Evaluating…' : copy.runMl}
+                  </button>
+                </div>
+                <p className="hint">{copy.techEvalSubtitle}</p>
 
-              {mlReport && (
-                <div className="ai-ml-results">
-                  <div className="ai-rule-badge">
-                    <ShieldCheck size={16} />
-                    <span>
-                      <strong>{mlReport.rule_baseline.name || 'Phase 5 rules'}:</strong>{' '}
-                      {mlReport.rule_baseline.decision} ({mlReport.rule_baseline.flagged_pixels} flagged / {mlReport.valid_pixels} valid pixels)
-                    </span>
-                  </div>
-
-                  {!!mlReport.candidates.length && (
-                    <div className="ai-cand-list">
-                      {mlReport.candidates.map(cand => (
-                        <div key={cand.name} className="ai-cand-row">
-                          <div>
-                            <strong>{cand.name}</strong>
-                          </div>
-                          <span className="sat-status-pill sat-status-blocked">
-                            {cand.decision} · {cand.runtime_ms} ms · {cand.peak_memory_kb} KB
-                          </span>
-                          <small className="ai-cand-reason">
-                            Agreement {(cand.agreement_rate * 100).toFixed(1)}% · False alarms vs rules: {cand.false_alarms_vs_rules} · Misses vs rules: {cand.misses_vs_rules}. {cand.reason}
-                          </small>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="ai-xgb-box">
-                    <div className="visit-head">
-                      <strong>XGBoost supervised gate (M03)</strong>
-                      <span className={`sat-status-pill sat-status-${mlReport.xgboost_gate.ready ? 'ready' : 'blocked'}`}>
-                        {mlReport.xgboost_gate.decision}
+                {mlReport && (
+                  <div className="ai-ml-results">
+                    <div className="ai-rule-badge">
+                      <ShieldCheck size={16} />
+                      <span>
+                        <strong>{mlReport.rule_baseline.name || 'Phase 5 rules'}:</strong>{' '}
+                        {mlReport.rule_baseline.decision} ({mlReport.rule_baseline.flagged_pixels} flagged / {mlReport.valid_pixels} valid pixels)
                       </span>
                     </div>
-                    <p>{mlReport.xgboost_gate.reason}</p>
-                    <small>
-                      Labeled visits: {mlReport.xgboost_gate.counts.labeled_visits}/{mlReport.xgboost_gate.thresholds.min_visits} ·
-                      Farms: {mlReport.xgboost_gate.counts.labeled_farms}/{mlReport.xgboost_gate.thresholds.min_farms} ·
-                      Seasons: {mlReport.xgboost_gate.counts.labeled_seasons}/{mlReport.xgboost_gate.thresholds.min_seasons}
-                    </small>
+
+                    {!!mlReport.candidates.length && (
+                      <div className="ai-cand-list">
+                        {mlReport.candidates.map(cand => (
+                          <div key={cand.name} className="ai-cand-row">
+                            <div>
+                              <strong>{cand.name}</strong>
+                            </div>
+                            <span className="sat-status-pill sat-status-blocked">
+                              {cand.decision} · {cand.runtime_ms} ms · {cand.peak_memory_kb} KB
+                            </span>
+                            <small className="ai-cand-reason">
+                              Agreement {(cand.agreement_rate * 100).toFixed(1)}% · False alarms vs rules: {cand.false_alarms_vs_rules} · Misses vs rules: {cand.misses_vs_rules}. {cand.reason}
+                            </small>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="ai-xgb-box">
+                      <div className="visit-head">
+                        <strong>XGBoost supervised gate (M03)</strong>
+                        <span className={`sat-status-pill sat-status-${mlReport.xgboost_gate.ready ? 'ready' : 'blocked'}`}>
+                          {mlReport.xgboost_gate.decision}
+                        </span>
+                      </div>
+                      <p>{mlReport.xgboost_gate.reason}</p>
+                      <small>
+                        Labeled visits: {mlReport.xgboost_gate.counts.labeled_visits}/{mlReport.xgboost_gate.thresholds.min_visits} ·
+                        Farms: {mlReport.xgboost_gate.counts.labeled_farms}/{mlReport.xgboost_gate.thresholds.min_farms} ·
+                        Seasons: {mlReport.xgboost_gate.counts.labeled_seasons}/{mlReport.xgboost_gate.thresholds.min_seasons}
+                      </small>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
-          </div>
+          </details>
         </>
       )}
     </section>

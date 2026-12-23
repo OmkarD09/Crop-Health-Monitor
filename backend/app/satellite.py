@@ -113,11 +113,20 @@ def _resolve_asset(
         band_meta = raster_bands[0] if isinstance(raster_bands, list) and raster_bands else {}
         default_gsd = 20.0 if band_name in {"scl", "rededge1", "nir08", "swir16"} else 10.0
         default_scale = 1.0 if band_name == "scl" else 0.0001
+        raw_offset = float(band_meta.get("offset", 0.0))
+        # Element84 Earth Search flags Sentinel-2 L2A COGs where the PB 04.00+ BOA offset was
+        # already removed (`earthsearch:boa_offset_applied: true`) while still listing `offset: -0.1`
+        # in `raster:bands`. Applying it twice crushes dark red reflectance to 0.0 (NDVI = 1.0).
+        effective_offset = (
+            0.0
+            if band_name != "scl" and properties.get("earthsearch:boa_offset_applied") is True
+            else raw_offset
+        )
         return BandAsset(
             key=key,
             href=str(asset["href"]),
             scale=float(band_meta.get("scale", default_scale)),
-            offset=float(band_meta.get("offset", 0.0)),
+            offset=effective_offset,
             nodata=band_meta.get("nodata", 0),
             gsd=float(asset.get("gsd") or band_meta.get("spatial_resolution") or default_gsd),
             crs=_extract_crs(properties, asset),

@@ -270,6 +270,7 @@ export type AssistantReport = {
   question: string | null
   source_used: string
   answer: string
+  facts?: { latest_date?: string | null; coverage_pct?: number; farm_name?: string }
   candidates: AssistantCandidate[]
 }
 export type WeatherDay = {

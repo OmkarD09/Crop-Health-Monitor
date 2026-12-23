@@ -429,13 +429,75 @@ def compare_assistant_candidates(
     adopted_answer = template_text
     source_used = "template_fallback"
 
+    # Fast farmer path: when a cloud OpenAI-compatible key is configured and the caller does not
+    # request the multi-model benchmark (compare_candidates=False), call cloud_llm directly first
+    # so farmers get one fast answer (~1.5-2s) without waiting on unreachable local Ollama ports.
+    has_cloud_key = (
+        settings.llm_api_key is not None and bool(settings.llm_api_key.get_secret_value().strip())
+    )
+    if not compare_candidates and has_cloud_key:
+        lang_name = {"en": "English", "mr": "Marathi", "hi": "Hindi"}[lang]
+        req_date = f"'{facts['latest_date']}'" if facts.get("latest_date") else "the latest date"
+        fast_prompt = (
+            f"Write 2-3 plain, friendly sentences in {lang_name} answering the farmer's question using ONLY the verified Facts below.\n"
+            "Strict grounding rules:\n"
+            f"- REQUIRED: Include the exact farm name \"{facts['farm_name']}\" and exact most recent past observation date {req_date} verbatim (do NOT translate the farm name, omit the date, or refer to {req_date} as a future or next pass).\n"
+            "- Do NOT invent or convert numbers (no hectares if only acres are given, no numbered bullet points 1/2/3).\n"
+            "- Do NOT diagnose a confirmed disease or prescribe chemicals; state that an in-person check is needed to verify the cause.\n"
+            f"Facts: {facts}\nQuestion: {question or 'Where should I walk first?'}"
+        )
+        reply, ms, err = _query_openai_compatible(
+            base_url=settings.llm_base_url,
+            api_key=settings.llm_api_key.get_secret_value().strip(),  # type: ignore[union-attr]
+            model=settings.llm_model,
+            prompt=fast_prompt,
+            timeout_s=settings.assistant_timeout_s,
+            client=ollama_client,
+        )
+        if not err and reply is not None:
+            check = verify_grounded_response(reply, facts, lang=lang)
+            if check["grounded"]:
+                adopted_answer = reply
+                source_used = "cloud_llm"
+            candidates.append(
+                {
+                    "candidate": "cloud_llm",
+                    "model": settings.llm_model,
+                    "language": lang,
+                    "status": "passed" if check["grounded"] else "ungrounded_rejected",
+                    "runtime_ms": ms,
+                    "grounding": check,
+                    "response": reply if check["grounded"] else None,
+                    "decision": "available_verified" if check["grounded"] else "deferred",
+                    "reason": (
+                        "Passed grounding checks (dates, location, uncertainty and exact numbers)."
+                        if check["grounded"]
+                        else f"Rejected for ungrounded output (ungrounded numbers={check['ungrounded_numbers']})."
+                    ),
+                }
+            )
+        else:
+            candidates.append(
+                {
+                    "candidate": "cloud_llm",
+                    "model": settings.llm_model,
+                    "language": lang,
+                    "status": "unavailable",
+                    "runtime_ms": ms,
+                    "grounding": None,
+                    "response": None,
+                    "decision": "deferred",
+                    "reason": f"Cloud model unavailable ({err}); template fallback used.",
+                }
+            )
+
     if compare_candidates:
         lang_name = {"en": "English", "mr": "Marathi", "hi": "Hindi"}[lang]
         req_date = f"'{facts['latest_date']}'" if facts.get("latest_date") else "the latest date"
         prompt = (
             f"Write 2-3 plain sentences in {lang_name} answering the farmer's question using ONLY the verified Facts below.\n"
             "Strict grounding rules:\n"
-            f"- REQUIRED: Include the exact farm name \"{facts['farm_name']}\" and exact date {req_date} verbatim (do not translate the farm name or omit the date).\n"
+            f"- REQUIRED: Include the exact farm name \"{facts['farm_name']}\" and exact most recent past observation date {req_date} verbatim (do NOT translate the farm name, omit the date, or refer to {req_date} as a future or next pass).\n"
             "- Do NOT invent or convert numbers (no hectares if only acres are given, no numbered bullet points 1/2/3).\n"
             "- Do NOT diagnose a confirmed disease or prescribe chemicals; state that an in-person check is needed to verify the cause.\n"
             f"Facts: {facts}\nQuestion: {question or 'Where should I walk first?'}"

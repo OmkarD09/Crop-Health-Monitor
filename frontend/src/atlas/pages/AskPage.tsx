@@ -40,7 +40,7 @@ const COPY: Record<
 > = {
   en: {
     title: 'Grounded Field Q&A',
-    lead: 'Ask plain questions by text or voice in English, Marathi, or Hindi. When signed in, compare grounded AI candidates and inspect the ML anomaly & XGBoost readiness gate.',
+    lead: 'Ask a simple question about your field by text or voice in English, Marathi, or Hindi.',
     selectField: 'Active field',
     activeLang: 'Reply language',
     quickPrompts: 'Suggested questions',
