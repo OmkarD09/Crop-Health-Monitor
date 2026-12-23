@@ -280,8 +280,18 @@ export default function AiEvaluation({
                 <p className="ai-answer-text" style={{ fontSize: 17, lineHeight: 1.6, margin: 0 }}>
                   {assistantReport.answer}
                 </p>
-                <div className="ai-answer-meta" style={{ marginTop: 12 }}>
-                  <small style={{ color: 'var(--ink-soft)' }}>
+                <div
+                  className="ai-answer-meta"
+                  style={{
+                    marginTop: 14,
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px 16px',
+                  }}
+                >
+                  <small style={{ color: 'var(--ink-soft)', minWidth: 0, lineHeight: 1.4 }}>
                     {assistantReport.facts?.latest_date
                       ? lang === 'mr'
                         ? `शेवटची प्रतिमा: ${assistantReport.facts.latest_date} · फक्त पाहणीसाठी सूचना`
@@ -294,6 +304,7 @@ export default function AiEvaluation({
                     <button
                       type="button"
                       className="secondary"
+                      style={{ flexShrink: 0 }}
                       onClick={handleSpeakAnswer}
                       aria-pressed={speaking}
                     >
