@@ -269,7 +269,7 @@ def verify_grounded_response(
         has_date = facts["latest_date"] in text
 
     has_location = facts["farm_name"].lower() in lowered or any(
-        w in lowered for w in ("patch", "field", "acre", "एकर", "एकड़", "शेत", "खेत", "भाग", "हिस्से", "क्षेत्र")
+        w in lowered for w in ("patch", "field", "acre", "एकर", "एकड़", "शेत", "खेत", "भाग", "हिस्से", "हिस्सा", "पैच", "क्षेत्र")
     )
     has_uncertainty = any(cue in lowered for cue in UNCERTAINTY_CUES[lang]) or any(
         cue in lowered for cue in UNCERTAINTY_CUES["en"]
@@ -358,15 +358,20 @@ def _query_openai_compatible(
     own = client is None
     http = client or httpx.Client(timeout=timeout_s)
     try:
+        payload: dict[str, Any] = {
+            "model": model,
+            "temperature": 0.1,
+            "max_tokens": 300,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        # OpenRouter reasoning-capable free models (e.g. Nemotron 3.5) spend all tokens on
+        # hidden reasoning unless disabled, leaving message.content empty.
+        if "openrouter.ai" in base_url.lower():
+            payload["reasoning"] = {"enabled": False}
         resp = http.post(
             f"{base_url.rstrip('/')}/chat/completions",
             headers={"Authorization": f"Bearer {api_key}"},
-            json={
-                "model": model,
-                "temperature": 0.1,
-                "max_tokens": 240,
-                "messages": [{"role": "user", "content": prompt}],
-            },
+            json=payload,
         )
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         if resp.status_code >= 400:
@@ -426,10 +431,11 @@ def compare_assistant_candidates(
 
     if compare_candidates:
         lang_name = {"en": "English", "mr": "Marathi", "hi": "Hindi"}[lang]
+        req_date = f"'{facts['latest_date']}'" if facts.get("latest_date") else "the latest date"
         prompt = (
             f"Write 2-3 plain sentences in {lang_name} answering the farmer's question using ONLY the verified Facts below.\n"
             "Strict grounding rules:\n"
-            "- Include the exact farm_name and exact latest_date (YYYY-MM-DD).\n"
+            f"- REQUIRED: Include the exact farm name \"{facts['farm_name']}\" and exact date {req_date} verbatim (do not translate the farm name or omit the date).\n"
             "- Do NOT invent or convert numbers (no hectares if only acres are given, no numbered bullet points 1/2/3).\n"
             "- Do NOT diagnose a confirmed disease or prescribe chemicals; state that an in-person check is needed to verify the cause.\n"
             f"Facts: {facts}\nQuestion: {question or 'Where should I walk first?'}"
