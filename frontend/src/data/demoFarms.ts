@@ -575,17 +575,28 @@ export function answerDemoQuestion(farm: DemoFarm, lang: Lang, question: string)
   const rainTotal = fcstDays.reduce((sum, d) => sum + d.rainMm, 0)
   const tileNote = farm.mgrsTile ? ` (${farm.mgrsTile})` : ''
 
-  if (q.includes('rain') || q.includes('weather') || q.includes('पाऊस') || q.includes('बारिश')) {
+  if (q.includes('rain') || q.includes('weather') || q.includes('पाऊस') || q.includes('हवामान') || q.includes('बारिश') || q.includes('मौसम')) {
     if (fcstDays.length === 0) {
       if (lang === 'mr') return `${farm.name}: हवामान माहिती उपलब्ध नाही. Open-Meteo साठी लॉगिन करा.`
       if (lang === 'hi') return `${farm.name}: मौसम जानकारी उपलब्ध नहीं। Open-Meteo के लिए साइन इन करें।`
       return `${farm.name}: Live weather was not fetched for this plot yet. Sign in for cached Open-Meteo updates.`
     }
+    const minT = Math.min(...fcstDays.map(d => d.minC)).toFixed(1)
+    const maxT = Math.max(...fcstDays.map(d => d.maxC)).toFixed(1)
     if (lang === 'mr')
-      return `${farm.name}: पुढील ${fcstDays.length} दिवसांत सुमारे ${rainTotal.toFixed(1)} मिमी पावसाचा अंदाज आहे (Open-Meteo).`
+      return `${farm.name}: पुढील ${fcstDays.length} दिवसांत ${rainTotal.toFixed(1)} मिमी पाऊस व तापमान ${minT}°–${maxT}°C राहण्याचा अंदाज आहे (Open-Meteo).`
     if (lang === 'hi')
-      return `${farm.name}: अगले ${fcstDays.length} दिनों में लगभग ${rainTotal.toFixed(1)} मिमी बारिश का अनुमान है (Open-Meteo)।`
-    return `${farm.name}: Open-Meteo forecasts ${rainTotal.toFixed(1)} mm rain across the next ${fcstDays.length} days.`
+      return `${farm.name}: अगले ${fcstDays.length} दिनों में ${rainTotal.toFixed(1)} मिमी बारिश और तापमान ${minT}°–${maxT}°C रहने का अनुमान है (Open-Meteo)।`
+    return `${farm.name}: Open-Meteo forecasts ${rainTotal.toFixed(1)} mm rain with ${minT}°–${maxT}°C temperatures across the next ${fcstDays.length} days.`
+  }
+
+  if (q.includes('crop') || q.includes('sow') || q.includes('area') || q.includes('acre') || q.includes('7/12') || q.includes('पीक') || q.includes('पेरणी') || q.includes('क्षेत्र') || q.includes('फसल') || q.includes('बुवाई')) {
+    const label = farm.cycleLabel?.[lang] ?? (lang === 'mr' ? 'पेरणी' : lang === 'hi' ? 'बुवाई' : 'Sown')
+    if (lang === 'mr')
+      return `${farm.name} (${farm.village}): पीक ${farm.crop.mr}, ${label}: ${farm.sownDate}, क्षेत्रफळ ${farm.acres} एकर (${farm.hectares} हेक्टर), निर्देशांक ${farm.coords}.`
+    if (lang === 'hi')
+      return `${farm.name} (${farm.village}): फसल ${farm.crop.hi}, ${label}: ${farm.sownDate}, क्षेत्रफल ${farm.acres} एकड़ (${farm.hectares} हेक्टेयर), निर्देशांक ${farm.coords}।`
+    return `${farm.name} (${farm.village}): ${farm.crop.en}, ${label} ${farm.sownDate}, ${farm.acres} acres (${farm.hectares} ha) at ${farm.coords}.`
   }
 
   if (q.includes('clear') || q.includes('last') || q.includes('date') || q.includes('कधी') || q.includes('कब')) {

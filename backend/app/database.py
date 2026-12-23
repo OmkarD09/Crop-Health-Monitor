@@ -26,7 +26,10 @@ class Settings(BaseSettings):
     ollama_base_url: str = Field(default="http://127.0.0.1:11434")
     nemotron_model: str = Field(default="nemotron-mini")
     qwen_model: str = Field(default="qwen2.5:7b")
-    assistant_timeout_s: float = Field(default=8.0, ge=0.5, le=60.0)
+    assistant_timeout_s: float = Field(default=12.0, ge=0.5, le=120.0)
+    llm_api_key: SecretStr | None = None
+    llm_base_url: str = Field(default="https://api.groq.com/openai/v1")
+    llm_model: str = Field(default="llama-3.3-70b-versatile")
     open_meteo_url: str = Field(default="https://api.open-meteo.com/v1/forecast")
     monitor_interval_seconds: int = Field(default=0, ge=0, le=86400)
     data_dir: Path = Field(default=ROOT / "data")

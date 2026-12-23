@@ -293,6 +293,19 @@ def verify_grounded_response(
     }
 
 
+def _list_ollama_models(base_url: str, timeout_s: float) -> list[str]:
+    """Return locally installed Ollama model tags without failing if Ollama is off."""
+    try:
+        with httpx.Client(timeout=min(2.0, timeout_s)) as http:
+            resp = http.get(f"{base_url.rstrip('/')}/api/tags")
+        if resp.status_code >= 400:
+            return []
+        models = resp.json().get("models") or []
+        return [str(m["name"]) for m in models if isinstance(m, dict) and m.get("name")]
+    except Exception:
+        return []
+
+
 def _query_ollama(
     *,
     base_url: str,
@@ -307,13 +320,63 @@ def _query_ollama(
     try:
         resp = http.post(
             f"{base_url.rstrip('/')}/api/generate",
-            json={"model": model, "prompt": prompt, "stream": False},
+            json={
+                "model": model,
+                "prompt": prompt,
+                "stream": False,
+                "options": {"temperature": 0.1, "num_predict": 220},
+            },
         )
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         if resp.status_code >= 400:
             return None, elapsed_ms, f"http_{resp.status_code}"
         body = resp.json()
         text = (body.get("response") or "").strip()
+        if not text:
+            return None, elapsed_ms, "empty_response"
+        return text, elapsed_ms, None
+    except httpx.HTTPError:
+        return None, round((time.perf_counter() - t0) * 1000.0, 2), "unreachable"
+    except Exception:
+        return None, round((time.perf_counter() - t0) * 1000.0, 2), "invalid_response"
+    finally:
+        if own:
+            http.close()
+
+
+def _query_openai_compatible(
+    *,
+    base_url: str,
+    api_key: str,
+    model: str,
+    prompt: str,
+    timeout_s: float,
+    client: httpx.Client | None = None,
+) -> tuple[str | None, float, str | None]:
+    """Query an OpenAI-compatible chat endpoint (Groq, OpenRouter, Together, HF, etc.)."""
+    t0 = time.perf_counter()
+    own = client is None
+    http = client or httpx.Client(timeout=timeout_s)
+    try:
+        resp = http.post(
+            f"{base_url.rstrip('/')}/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}"},
+            json={
+                "model": model,
+                "temperature": 0.1,
+                "max_tokens": 240,
+                "messages": [{"role": "user", "content": prompt}],
+            },
+        )
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        if resp.status_code >= 400:
+            return None, elapsed_ms, f"http_{resp.status_code}"
+        body = resp.json()
+        choices = body.get("choices") or []
+        text = ""
+        if choices and isinstance(choices[0], dict):
+            msg = choices[0].get("message") or {}
+            text = (msg.get("content") or "").strip()
         if not text:
             return None, elapsed_ms, "empty_response"
         return text, elapsed_ms, None
@@ -364,12 +427,28 @@ def compare_assistant_candidates(
     if compare_candidates:
         lang_name = {"en": "English", "mr": "Marathi", "hi": "Hindi"}[lang]
         prompt = (
-            f"Summarize the following verified farm observation in {lang_name}. "
-            "Use ONLY the exact dates, area, NDVI and coverage numbers provided. "
-            "Do not invent numbers or diagnose disease; remind the farmer to check in person.\n"
+            f"Write 2-3 plain sentences in {lang_name} answering the farmer's question using ONLY the verified Facts below.\n"
+            "Strict grounding rules:\n"
+            "- Include the exact farm_name and exact latest_date (YYYY-MM-DD).\n"
+            "- Do NOT invent or convert numbers (no hectares if only acres are given, no numbered bullet points 1/2/3).\n"
+            "- Do NOT diagnose a confirmed disease or prescribe chemicals; state that an in-person check is needed to verify the cause.\n"
             f"Facts: {facts}\nQuestion: {question or 'Where should I walk first?'}"
         )
-        for cand_key, model_name in [("nemotron", settings.nemotron_model), ("qwen", settings.qwen_model)]:
+
+        # Build Ollama model checks: always benchmark configured Nemotron & Qwen slots,
+        # plus any other installed local Ollama model (e.g. gemma4:e2b) during live runtime.
+        ollama_targets: list[tuple[str, str]] = [
+            ("nemotron", settings.nemotron_model),
+            ("qwen", settings.qwen_model),
+        ]
+        if ollama_client is None:
+            installed = _list_ollama_models(settings.ollama_base_url, settings.assistant_timeout_s)
+            configured = {settings.nemotron_model, settings.qwen_model}
+            extra = next((m for m in installed if m not in configured), None)
+            if extra:
+                ollama_targets.append(("ollama_local", extra))
+
+        for cand_key, model_name in ollama_targets:
             reply, ms, err = _query_ollama(
                 base_url=settings.ollama_base_url,
                 model=model_name,
@@ -423,6 +502,52 @@ def compare_assistant_candidates(
                     "reason": reason,
                 }
             )
+
+        if settings.llm_api_key is not None and settings.llm_api_key.get_secret_value().strip():
+            reply, ms, err = _query_openai_compatible(
+                base_url=settings.llm_base_url,
+                api_key=settings.llm_api_key.get_secret_value().strip(),
+                model=settings.llm_model,
+                prompt=prompt,
+                timeout_s=settings.assistant_timeout_s,
+                client=ollama_client,
+            )
+            if err or reply is None:
+                candidates.append(
+                    {
+                        "candidate": "cloud_llm",
+                        "model": settings.llm_model,
+                        "language": lang,
+                        "status": "unavailable",
+                        "runtime_ms": ms,
+                        "grounding": None,
+                        "response": None,
+                        "decision": "deferred",
+                        "reason": f"Cloud OpenAI-compatible model '{settings.llm_model}' unavailable ({err}).",
+                    }
+                )
+            else:
+                check = verify_grounded_response(reply, facts, lang=lang)
+                if check["grounded"] and source_used == "template_fallback":
+                    adopted_answer = reply
+                    source_used = "cloud_llm"
+                candidates.append(
+                    {
+                        "candidate": "cloud_llm",
+                        "model": settings.llm_model,
+                        "language": lang,
+                        "status": "passed" if check["grounded"] else "ungrounded_rejected",
+                        "runtime_ms": ms,
+                        "grounding": check,
+                        "response": reply if check["grounded"] else None,
+                        "decision": "available_verified" if check["grounded"] else "deferred",
+                        "reason": (
+                            "Passed grounding checks (dates, location, uncertainty and exact numbers)."
+                            if check["grounded"]
+                            else f"Rejected for ungrounded output (ungrounded numbers={check['ungrounded_numbers']})."
+                        ),
+                    }
+                )
 
     result = {
         "analysis_id": str(analysis_id),
